@@ -149,8 +149,8 @@ importers:
         specifier: ^6.0.5
         version: 6.0.5(vite@8.2.1(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10))
       mcp-use:
-        specifier: 2.13.1
-        version: 2.13.1(@types/node@25.9.5)(class-variance-authority@0.7.1)(clsx@2.1.1)(esbuild@0.28.1)(express@5.2.1(supports-color@7.2.0))(jiti@2.7.0)(lucide-react@0.562.0(react@19.2.8))(markdown-to-jsx@9.10.2(react@19.2.8))(motion@12.43.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react-resizable-panels@4.12.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)(sonner@2.0.7(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(tailwind-merge@3.6.0)(tsx@4.23.10)(vite@8.2.1(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10))(zod@4.3.5)
+        specifier: 2.14.0
+        version: 2.14.0(@types/node@25.9.5)(class-variance-authority@0.7.1)(clsx@2.1.1)(esbuild@0.28.1)(express@5.2.1(supports-color@7.2.0))(jiti@2.7.0)(lucide-react@0.562.0(react@19.2.8))(markdown-to-jsx@9.10.2(react@19.2.8))(motion@12.43.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react-resizable-panels@4.12.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)(sonner@2.0.7(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(tailwind-merge@3.6.0)(tsx@4.23.10)(vite@8.2.1(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10))(zod@4.3.5)
       react:
         specifier: ^19.2.4
         version: 19.2.8
@@ -413,13 +413,13 @@ packages:
       react-dom: ^18.0.0 || ^19.0.0
       react-router-dom: ^7.12.0
 
-  '@mcp-use/cli@5.6.1':
-    resolution: {integrity: sha512-uLSp1Wu6mtnfVgD/b+1ZnBaTFb/t9VasCseXW9B6+0zCqOLivjemKVyVVrQupZHb2nT0lUzweudQF0kNjt5hZA==}
+  '@mcp-use/cli@5.7.0':
+    resolution: {integrity: sha512-B3jegMmSnaJXUupFcKhi85PWytnXf3lAnICgiPnt9mQ1Qub01PhQ15BZZ1LpYiC7JS3nI+SChtACsxqRmn+6hA==}
     engines: {node: '>=22.22.2'}
     hasBin: true
     peerDependencies:
-      '@mcp-use/client': ^2.0.1 || ^2.1.0 || ^2.1.1 || ^2.1.2 || ^2.1.3 || ^2.1.4 || ^2.1.5 || ^2.2.0 || ^2.2.1 || ^2.2.2 || ^2.2.3 || ^2.2.4 || ^2.2.5 || ^2.3.0 || ^2.3.1 || ^2.3.2 || ^2.3.3 || ^2.3.4 || ^2.3.5 || ^2.4.0 || ^2.4.1 || ^2.4.2 || ^2.4.3 || ^2.4.4 || ^2.4.5 || ^2.4.6 || ^2.5.0
-      '@mcp-use/inspector': ^20.3.8 || ^20.3.9 || ^20.3.10 || ^20.3.11 || ^20.3.12 || ^20.3.13 || ^20.3.14 || ^20.3.15 || ^20.3.16 || ^20.3.17 || ^20.3.18 || ^20.3.19 || ^20.3.20 || ^20.3.21 || ^20.3.22 || ^20.3.23 || ^20.3.24 || ^20.3.25 || ^20.3.26 || ^20.3.27 || ^20.3.28 || ^20.3.29 || ^20.3.30 || ^20.3.31 || ^20.3.32 || ^20.3.33 || ^20.3.34 || ^20.3.35 || ^20.4.0 || ^20.4.1
+      '@mcp-use/client': ^2.0.1 || ^2.1.0 || ^2.1.1 || ^2.1.2 || ^2.1.3 || ^2.1.4 || ^2.1.5 || ^2.2.0 || ^2.2.1 || ^2.2.2 || ^2.2.3 || ^2.2.4 || ^2.2.5 || ^2.3.0 || ^2.3.1 || ^2.3.2 || ^2.3.3 || ^2.3.4 || ^2.3.5 || ^2.4.0 || ^2.4.1 || ^2.4.2 || ^2.4.3 || ^2.4.4 || ^2.4.5 || ^2.4.6 || ^2.5.0 || ^2.5.1 || ^2.5.2 || ^2.6.0
+      '@mcp-use/inspector': ^20.3.8 || ^20.3.9 || ^20.3.10 || ^20.3.11 || ^20.3.12 || ^20.3.13 || ^20.3.14 || ^20.3.15 || ^20.3.16 || ^20.3.17 || ^20.3.18 || ^20.3.19 || ^20.3.20 || ^20.3.21 || ^20.3.22 || ^20.3.23 || ^20.3.24 || ^20.3.25 || ^20.3.26 || ^20.3.27 || ^20.3.28 || ^20.3.29 || ^20.3.30 || ^20.3.31 || ^20.3.32 || ^20.3.33 || ^20.3.34 || ^20.3.35 || ^20.4.0 || ^20.4.1 || ^20.4.2 || ^20.4.3 || ^20.4.4 || ^20.4.5 || ^20.5.0
     peerDependenciesMeta:
       '@mcp-use/client':
         optional: true
@@ -440,20 +440,20 @@ packages:
       express:
         optional: true
 
-  '@mcp-use/inspector@20.4.1':
-    resolution: {integrity: sha512-MwJvqzdjRZkVAcXBNnrMkuE8D6HcNBXtWG1Rqu4FGDvQr/+xPa2lR7aAFP5ramSV+CanFtWTB4/uNmDtXpHffQ==}
+  '@mcp-use/inspector@20.5.0':
+    resolution: {integrity: sha512-vySX/MWx2zN1d+qRzvQyvP1EXqHcpNIX1F7KaYPhQQPKMffY2QY1+nQK2EvsawkxFaxT41evVAIxFSHrphoW3g==}
     engines: {node: '>=22.22.2'}
     hasBin: true
     peerDependencies:
       '@base-ui/react': ^1.6.0
-      '@mcp-use/agent': ^2.0.16 || ^2.0.17 || ^2.0.18 || ^2.0.19 || ^2.0.20 || ^2.0.21 || ^2.0.22 || ^2.0.23 || ^2.0.24 || ^2.0.25 || ^2.0.26 || ^2.0.27 || ^2.0.28
-      '@mcp-use/client': ^2.0.1 || ^2.1.0 || ^2.1.1 || ^2.1.2 || ^2.1.3 || ^2.1.4 || ^2.1.5 || ^2.2.0 || ^2.2.1 || ^2.2.2 || ^2.2.3 || ^2.2.4 || ^2.2.5 || ^2.3.0 || ^2.3.1 || ^2.3.2 || ^2.3.3 || ^2.3.4 || ^2.3.5 || ^2.4.0 || ^2.4.1 || ^2.4.2 || ^2.4.3 || ^2.4.4 || ^2.4.5 || ^2.4.6 || ^2.5.0
+      '@mcp-use/agent': ^2.0.16 || ^2.0.17 || ^2.0.18 || ^2.0.19 || ^2.0.20 || ^2.0.21 || ^2.0.22 || ^2.0.23 || ^2.0.24 || ^2.0.25 || ^2.0.26 || ^2.0.27 || ^2.0.28 || ^2.0.29 || ^2.0.30 || ^2.0.31
+      '@mcp-use/client': ^2.0.1 || ^2.1.0 || ^2.1.1 || ^2.1.2 || ^2.1.3 || ^2.1.4 || ^2.1.5 || ^2.2.0 || ^2.2.1 || ^2.2.2 || ^2.2.3 || ^2.2.4 || ^2.2.5 || ^2.3.0 || ^2.3.1 || ^2.3.2 || ^2.3.3 || ^2.3.4 || ^2.3.5 || ^2.4.0 || ^2.4.1 || ^2.4.2 || ^2.4.3 || ^2.4.4 || ^2.4.5 || ^2.4.6 || ^2.5.0 || ^2.5.1 || ^2.5.2 || ^2.6.0
       class-variance-authority: ^0.7.1
       clsx: ^2.1.1
       express: ^4.21.2 || ^5.0.0
       lucide-react: ^0.562.0
       markdown-to-jsx: ^9.7.4
-      mcp-use: ^2.4.3 || ^2.4.4 || ^2.5.0 || ^2.5.1 || ^2.5.2 || ^2.6.0 || ^2.6.1 || ^2.7.0 || ^2.7.1 || ^2.7.2 || ^2.7.3 || ^2.8.0 || ^2.8.1 || ^2.8.2 || ^2.9.0 || ^2.9.1 || ^2.10.0 || ^2.10.1 || ^2.10.2 || ^2.11.0 || ^2.11.1 || ^2.11.2 || ^2.11.3 || ^2.12.0 || ^2.12.1 || ^2.12.2 || ^2.12.3 || ^2.12.4 || ^2.12.5 || ^2.12.6 || ^2.12.7 || ^2.12.8 || ^2.12.9 || ^2.12.10 || ^2.12.11 || ^2.13.0 || ^2.13.1
+      mcp-use: ^2.4.3 || ^2.4.4 || ^2.5.0 || ^2.5.1 || ^2.5.2 || ^2.6.0 || ^2.6.1 || ^2.7.0 || ^2.7.1 || ^2.7.2 || ^2.7.3 || ^2.8.0 || ^2.8.1 || ^2.8.2 || ^2.9.0 || ^2.9.1 || ^2.10.0 || ^2.10.1 || ^2.10.2 || ^2.11.0 || ^2.11.1 || ^2.11.2 || ^2.11.3 || ^2.12.0 || ^2.12.1 || ^2.12.2 || ^2.12.3 || ^2.12.4 || ^2.12.5 || ^2.12.6 || ^2.12.7 || ^2.12.8 || ^2.12.9 || ^2.12.10 || ^2.12.11 || ^2.13.0 || ^2.13.1 || ^2.13.2 || ^2.13.3 || ^2.13.4 || ^2.14.0
       motion: ^12.34.2
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
@@ -492,12 +492,12 @@ packages:
       tailwind-merge:
         optional: true
 
-  '@modelcontextprotocol/client@2.3.1':
-    resolution: {integrity: sha512-mIGZXpHsjnZ6lD+gD/WCMpR5k8yVQQ8nNFH1N0Srf7AvnwTUMYD6pvTY8ng2+He5FfV7YMZLmrjL7cLa/cc3dQ==}
+  '@modelcontextprotocol/client@2.5.0':
+    resolution: {integrity: sha512-timRBD/kfCcYsLoo8IVonaNJmMx5HHBe74gpdCqShZwykkW9XyhUXbvO6M6Fq1KYrs3bOnJ8VKw36hji8lSscQ==}
     engines: {node: '>=20'}
 
-  '@modelcontextprotocol/core@2.3.1':
-    resolution: {integrity: sha512-laVmIhPGpWi7rG9q+0UigblRN0Hws/Yjlb6qLFtVqryXVLkc4h+yN8z731POD2LnAGQlFe7/tXhUm7Bi0YB91g==}
+  '@modelcontextprotocol/core@2.5.0':
+    resolution: {integrity: sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A==}
     engines: {node: '>=20'}
 
   '@modelcontextprotocol/ext-apps@0.3.1':
@@ -564,8 +564,8 @@ packages:
       '@cfworker/json-schema':
         optional: true
 
-  '@modelcontextprotocol/server@2.3.1':
-    resolution: {integrity: sha512-e59MfWuSssj6DoQ96JCTqdW1AXT5/XtnTl0WWd6MU1Ka434fFUGGosCLJbGNySDhHGvxQWoRWK137FXYFkYNWw==}
+  '@modelcontextprotocol/server@2.5.0':
+    resolution: {integrity: sha512-+dFfxiExDbgLF9rvHgEHbgXUwtl2aGjHNcnPZpnlakm8CSqGj6a47tOJhHAvyk2dwiwZurvtszEtmfrfn3iI5g==}
     engines: {node: '>=20'}
 
   '@napi-rs/wasm-runtime@1.1.6':
@@ -2321,6 +2321,10 @@ packages:
     resolution: {integrity: sha512-KmXvQAXwcAHV+muzbIwoJ23niEB5nMoDVr9WcRkU8mvjUECm/1+7v4Jgp7P7a+H6MLFrh+vXrGonGrGS+RQfkA==}
     engines: {node: '>=16.9.0'}
 
+  hono@4.13.27:
+    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
+    engines: {node: '>=16.9.0'}
+
   html-url-attributes@3.0.1:
     resolution: {integrity: sha512-ol6UPyBWqsrO6EJySPz2O7ZSr856WDrEzM5zMqp+FJJLGMW35cLYmmZnl0vztAZxRUoNZJFTCohfjuIJ8I4QBQ==}
 
@@ -2652,12 +2656,12 @@ packages:
       langfuse-langchain:
         optional: true
 
-  mcp-use@2.13.1:
-    resolution: {integrity: sha512-mFMqtAxexdtvp02rBYKJgsz4APvJLe6cHoikm+tnO+9NX3AplHvIpqogEzPiJvd1czpq254wqpH21wNqm5MXbA==}
+  mcp-use@2.14.0:
+    resolution: {integrity: sha512-4XodtB5XLirYZplbD35eXY7oUC5GzHaiSn0c9/NxCl0YiPXp0MZStKuD0iJQ+wtUj3x85I3i/zDoohv5+oo78A==}
     engines: {node: '>=22.22.2'}
     hasBin: true
     peerDependencies:
-      '@mcp-use/client': ^2.0.1 || ^2.1.0 || ^2.1.1 || ^2.1.2 || ^2.1.3 || ^2.1.4 || ^2.1.5 || ^2.2.0 || ^2.2.1 || ^2.2.2 || ^2.2.3 || ^2.2.4 || ^2.2.5 || ^2.3.0 || ^2.3.1 || ^2.3.2 || ^2.3.3 || ^2.3.4 || ^2.3.5 || ^2.4.0 || ^2.4.1 || ^2.4.2 || ^2.4.3 || ^2.4.4 || ^2.4.5 || ^2.4.6 || ^2.5.0
+      '@mcp-use/client': ^2.0.1 || ^2.1.0 || ^2.1.1 || ^2.1.2 || ^2.1.3 || ^2.1.4 || ^2.1.5 || ^2.2.0 || ^2.2.1 || ^2.2.2 || ^2.2.3 || ^2.2.4 || ^2.2.5 || ^2.3.0 || ^2.3.1 || ^2.3.2 || ^2.3.3 || ^2.3.4 || ^2.3.5 || ^2.4.0 || ^2.4.1 || ^2.4.2 || ^2.4.3 || ^2.4.4 || ^2.4.5 || ^2.4.6 || ^2.5.0 || ^2.5.1 || ^2.5.2 || ^2.6.0
       react: ^19.0.0
       react-dom: ^19.0.0
       vite: ^8.1.6
@@ -3795,7 +3799,7 @@ snapshots:
       - vue
       - yaml
 
-  '@mcp-use/cli@5.6.1(@mcp-use/inspector@20.4.1(4a50097740954ce6621df56fda4a1135))(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10)':
+  '@mcp-use/cli@5.7.0(@mcp-use/inspector@20.5.0(ca168f3f72b092c32169eee5c845ab73))(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10)':
     dependencies:
       '@tailwindcss/vite': 4.3.3(vite@8.1.6(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10))
       '@vitejs/plugin-react': 6.0.5(vite@8.1.6(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10))
@@ -3803,7 +3807,7 @@ snapshots:
       tailwindcss: 4.3.3
       vite: 8.1.6(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10)
     optionalDependencies:
-      '@mcp-use/inspector': 20.4.1(4a50097740954ce6621df56fda4a1135)
+      '@mcp-use/inspector': 20.5.0(ca168f3f72b092c32169eee5c845ab73)
     transitivePeerDependencies:
       - '@rolldown/plugin-babel'
       - '@types/node'
@@ -3871,14 +3875,14 @@ snapshots:
       - vite
       - vue
 
-  '@mcp-use/inspector@20.4.1(4a50097740954ce6621df56fda4a1135)':
+  '@mcp-use/inspector@20.5.0(ca168f3f72b092c32169eee5c845ab73)':
     optionalDependencies:
       class-variance-authority: 0.7.1
       clsx: 2.1.1
       express: 5.2.1(supports-color@7.2.0)
       lucide-react: 0.562.0(react@19.2.8)
       markdown-to-jsx: 9.10.2(react@19.2.8)
-      mcp-use: 2.13.1(@types/node@25.9.5)(class-variance-authority@0.7.1)(clsx@2.1.1)(esbuild@0.28.1)(express@5.2.1(supports-color@7.2.0))(jiti@2.7.0)(lucide-react@0.562.0(react@19.2.8))(markdown-to-jsx@9.10.2(react@19.2.8))(motion@12.43.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react-resizable-panels@4.12.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)(sonner@2.0.7(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(tailwind-merge@3.6.0)(tsx@4.23.10)(vite@8.2.1(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10))(zod@4.3.5)
+      mcp-use: 2.14.0(@types/node@25.9.5)(class-variance-authority@0.7.1)(clsx@2.1.1)(esbuild@0.28.1)(express@5.2.1(supports-color@7.2.0))(jiti@2.7.0)(lucide-react@0.562.0(react@19.2.8))(markdown-to-jsx@9.10.2(react@19.2.8))(motion@12.43.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react-resizable-panels@4.12.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)(sonner@2.0.7(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(tailwind-merge@3.6.0)(tsx@4.23.10)(vite@8.2.1(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10))(zod@4.3.5)
       motion: 12.43.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
@@ -3886,9 +3890,10 @@ snapshots:
       sonner: 2.0.7(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       tailwind-merge: 3.6.0
 
-  '@modelcontextprotocol/client@2.3.1':
+  '@modelcontextprotocol/client@2.5.0':
     dependencies:
-      '@modelcontextprotocol/core': 2.3.1
+      '@modelcontextprotocol/core': 2.5.0
+      '@opentelemetry/api': 1.9.1
       cross-spawn: 7.0.6
       eventsource: 3.0.7
       eventsource-parser: 3.1.0
@@ -3896,7 +3901,7 @@ snapshots:
       pkce-challenge: 5.0.1
       zod: 4.3.5
 
-  '@modelcontextprotocol/core@2.3.1':
+  '@modelcontextprotocol/core@2.5.0':
     dependencies:
       zod: 4.3.5
 
@@ -3975,14 +3980,14 @@ snapshots:
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
 
-  '@modelcontextprotocol/ext-apps@2.0.3(@modelcontextprotocol/client@2.3.1)(@modelcontextprotocol/core@2.3.1)(@modelcontextprotocol/server@2.3.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.3.5)':
+  '@modelcontextprotocol/ext-apps@2.0.3(@modelcontextprotocol/client@2.5.0)(@modelcontextprotocol/core@2.5.0)(@modelcontextprotocol/server@2.5.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.3.5)':
     dependencies:
-      '@modelcontextprotocol/client': 2.3.1
-      '@modelcontextprotocol/core': 2.3.1
+      '@modelcontextprotocol/client': 2.5.0
+      '@modelcontextprotocol/core': 2.5.0
       '@standard-schema/spec': 1.1.0
       zod: 4.3.5
     optionalDependencies:
-      '@modelcontextprotocol/server': 2.3.1
+      '@modelcontextprotocol/server': 2.5.0
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
 
@@ -4030,9 +4035,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@modelcontextprotocol/server@2.3.1':
+  '@modelcontextprotocol/server@2.5.0':
     dependencies:
-      '@modelcontextprotocol/core': 2.3.1
+      '@modelcontextprotocol/core': 2.5.0
+      '@opentelemetry/api': 1.9.1
       zod: 4.3.5
 
   '@napi-rs/wasm-runtime@1.1.6(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.1)':
@@ -5747,6 +5753,8 @@ snapshots:
 
   hono@4.13.19: {}
 
+  hono@4.13.27: {}
+
   html-url-attributes@3.0.1: {}
 
   http-errors@2.0.1:
@@ -5984,15 +5992,15 @@ snapshots:
       - vite
       - vue
 
-  mcp-use@2.13.1(@types/node@25.9.5)(class-variance-authority@0.7.1)(clsx@2.1.1)(esbuild@0.28.1)(express@5.2.1(supports-color@7.2.0))(jiti@2.7.0)(lucide-react@0.562.0(react@19.2.8))(markdown-to-jsx@9.10.2(react@19.2.8))(motion@12.43.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react-resizable-panels@4.12.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)(sonner@2.0.7(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(tailwind-merge@3.6.0)(tsx@4.23.10)(vite@8.2.1(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10))(zod@4.3.5):
+  mcp-use@2.14.0(@types/node@25.9.5)(class-variance-authority@0.7.1)(clsx@2.1.1)(esbuild@0.28.1)(express@5.2.1(supports-color@7.2.0))(jiti@2.7.0)(lucide-react@0.562.0(react@19.2.8))(markdown-to-jsx@9.10.2(react@19.2.8))(motion@12.43.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react-resizable-panels@4.12.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)(sonner@2.0.7(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(tailwind-merge@3.6.0)(tsx@4.23.10)(vite@8.2.1(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10))(zod@4.3.5):
     dependencies:
-      '@mcp-use/cli': 5.6.1(@mcp-use/inspector@20.4.1(4a50097740954ce6621df56fda4a1135))(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10)
-      '@mcp-use/inspector': 20.4.1(4a50097740954ce6621df56fda4a1135)
-      '@modelcontextprotocol/client': 2.3.1
-      '@modelcontextprotocol/core': 2.3.1
-      '@modelcontextprotocol/ext-apps': 2.0.3(@modelcontextprotocol/client@2.3.1)(@modelcontextprotocol/core@2.3.1)(@modelcontextprotocol/server@2.3.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.3.5)
-      '@modelcontextprotocol/server': 2.3.1
-      hono: 4.13.19
+      '@mcp-use/cli': 5.7.0(@mcp-use/inspector@20.5.0(ca168f3f72b092c32169eee5c845ab73))(@types/node@25.9.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.10)
+      '@mcp-use/inspector': 20.5.0(ca168f3f72b092c32169eee5c845ab73)
+      '@modelcontextprotocol/client': 2.5.0
+      '@modelcontextprotocol/core': 2.5.0
+      '@modelcontextprotocol/ext-apps': 2.0.3(@modelcontextprotocol/client@2.5.0)(@modelcontextprotocol/core@2.5.0)(@modelcontextprotocol/server@2.5.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.3.5)
+      '@modelcontextprotocol/server': 2.5.0
+      hono: 4.13.27
       jose: 6.2.8
       oauth4webapi: 3.8.8
     optionalDependencies:

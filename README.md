@@ -17,7 +17,7 @@ mock_mcp/
 │   ├── supervisor/    # @mock-mcp/supervisor — worker registry & lifecycle
 │   ├── console/       # @mock-mcp/console    — multi-worker web console
 │   ├── v1/            # @mock-mcp/v1         — mcp-use@1.34.8 server
-│   └── v2/            # @mock-mcp/v2         — mcp-use@2.13.1 server
+│   └── v2/            # @mock-mcp/v2         — mcp-use@2.14.0 server
 ├── public/            # Static assets
 ├── docs/              # Tool reference, capability docs & ADRs
 └── README.md
