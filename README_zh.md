@@ -17,7 +17,7 @@ mock_mcp/
 │   ├── supervisor/    # @mock-mcp/supervisor — worker 注册表与生命周期
 │   ├── console/       # @mock-mcp/console    — 多 worker 管理控制台
 │   ├── v1/            # @mock-mcp/v1         — mcp-use@1.34.8 服务器
-│   └── v2/            # @mock-mcp/v2         — mcp-use@2.13.1 服务器
+│   └── v2/            # @mock-mcp/v2         — mcp-use@2.14.0 服务器
 ├── public/            # 静态资源
 ├── docs/              # 工具参考、能力文档与 ADR
 └── README.md
