@@ -2,10 +2,35 @@
 
 [English](./server-capabilities.md) | 简体中文
 
-> 17 个工具 · 9 个资源（4 个数据资源 + 5 个交互式小组件） · 3 个提示词
+> v1：17 个工具 · 9 个资源 · 3 个提示词
+>
+> v2：21 个工具 · 9 个业务与数据资源 + 4 个视图 · 3 个提示词 · 3 个 Skill
+>
 > 用于配合 Hermes 及其他 MCP 客户端测试 [mcpapps-bridge](https://github.com)。
 
 ---
+
+## v2: Hudson Office Supply
+
+v2 在 `server/discover`（旧客户端为 `initialize`）的 instructions 中介绍这家模拟的纽约办公用品电商。
+支持 `io.modelcontextprotocol/skills` 的宿主可用 `skills/list` 发现流程、`skills/get` 取得文件清单，
+再用 `resources/read` 读取正文和模板。不支持 Skills 时，仍能读取 `docs://company`、`data://catalog`
+和业务制度，或用 `search-knowledge`（`category: "operations"`，`query: ""`）查阅全部制度。
+
+- [库存差异处理](../packages/v2/skills/inventory-reconciliation/SKILL.md)：指定仓库盘点，核对该仓商品预留，
+  按 `docs://inventory-policy` 用实盘和账面数量调用 `open-inventory-case`，分派复点或申请调账。
+- [订单与售后](../packages/v2/skills/order-exception-handling/SKILL.md)：用 `list-orders` 核对具体订单。
+  按 `docs://order-policy` 调用 `open-order-case`，未发货可申请取消，已发货可申请拦截，已送达可申请退货审核。
+  提交审核不等于退款或入库。
+- [运营周报](../packages/v2/skills/operations-reporting/SKILL.md)：`generate-report` 的 `reportType: "operations"`
+  汇总实际订单、库存和工单。`week` 从纽约当地周一算起，`7d` 为滚动七天。按 `docs://reporting-policy`
+  核对口径，用 `search-users` 找负责人，`create-document` 存档，`get-document` 回读。不会发送邮件。
+
+`list-operations-cases` 可查询工单和审批结果。仅 `pending_approval` 工单可用 `request-approval({caseId})`
+审批。新协议客户端需支持表单 elicitation，续接时将原 `requestState` 连同审批回复一起传回。
+批准立即生效，拒绝不改变订单或库存，不支持表单时工单仍待审批。独立的 `action` 表单不改变业务数据。
+v2 订单管理器只能推进或撤销履约步骤，**Request cancellation** 会创建取消申请，不能绕过审批。
+每个 worker 独立初始化库存和近期订单，重启即重置所有业务变更和新存档。下文的通用能力说明如有差异，以 v1 为准。
 
 ## 使用场景
 

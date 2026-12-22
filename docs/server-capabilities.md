@@ -2,10 +2,43 @@
 
 English | [简体中文](./server-capabilities_zh.md)
 
-> 17 tools · 9 resources (4 data + 5 interactive widgets) · 3 prompts  
+> v1: 17 tools · 9 resources · 3 prompts
+>
+> v2: 21 tools · 9 business/data resources + 4 views · 3 prompts · 3 Skills
+>
 > Built for testing [mcpapps-bridge](https://github.com) with Hermes and other MCP clients.
 
 ---
+
+## v2: Hudson Office Supply
+
+The v2 HTTP endpoint introduces a simulated New York office-supply retailer in
+`server/discover` (or legacy `initialize`) instructions. With the `io.modelcontextprotocol/skills`
+extension, use `skills/list`, `skills/get` and `resources/read` for the manifest, instructions and
+supporting files. Hosts without Skills can read `docs://company`, `data://catalog` and
+the policies, or use `search-knowledge` with category `operations` and an empty query.
+
+- [Inventory reconciliation](../packages/v2/skills/inventory-reconciliation/SKILL.md):
+  audit a site, check product reservations there and consult `docs://inventory-policy`.
+  `open-inventory-case` assigns a recount or proposes an adjustment for the observed quantities.
+- [Order exceptions](../packages/v2/skills/order-exception-handling/SKILL.md):
+  find the exact order via `list-orders`. Under `docs://order-policy`, `open-order-case`
+  requests a cancellation before shipment, a carrier intercept after shipment or a return
+  review after delivery. Reviews do not refund or restock anything.
+- [Operations reporting](../packages/v2/skills/operations-reporting/SKILL.md):
+  `generate-report` with `reportType: "operations"` uses the current orders, inventory and cases.
+  `week` starts Monday in New York; `7d` is rolling. Check `docs://reporting-policy`, find the
+  lead with `search-users`, save with `create-document` and read back with `get-document`.
+  No email is sent.
+
+Check decisions with `list-operations-cases`. Only `pending_approval` cases take
+`request-approval({caseId})`. A modern client must support form elicitation and echo the
+returned `requestState` with its response. Acceptance applies the change immediately;
+refusal leaves the order and inventory unchanged. Without elicitation the case stays pending.
+The standalone `action` form never changes business data. The v2 Order Manager advances or
+undoes fulfillment; **Request cancellation** opens a case instead of bypassing approval.
+Each worker starts with fresh stock and recent orders. Changes and saved reports live only
+in that worker until restart. The baseline reference below describes v1 where behavior differs.
 
 ## Use Cases
 
