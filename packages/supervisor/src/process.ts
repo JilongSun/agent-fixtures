@@ -6,6 +6,8 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
+import path from "node:path";
+import { prepareAgentInstance } from "./deepagents.js";
 import { isWildcardHost, resolveMcpUrl } from "./network.js";
 import { ensureRunDirs } from "./paths.js";
 import {
@@ -202,7 +204,7 @@ export interface ReadyResult {
 /** Poll until the worker listens on its port, dies, or the budget runs out. */
 export async function waitForPort(
   port: number,
-  opts: { pid: number | null; timeoutMs: number; host?: string },
+  opts: { pid: number | null; timeoutMs: number; host?: string; ready?: () => Promise<boolean> },
 ): Promise<ReadyResult> {
   const startedAt = Date.now();
   const probe = (): Promise<boolean> =>
@@ -214,7 +216,7 @@ export async function waitForPort(
     if (!isAlive(opts.pid)) {
       return { ready: false, elapsedMs: Date.now() - startedAt, reason: "exited" };
     }
-    if ((await probe()) && (await portBelongsTo(opts.pid, port))) {
+    if ((await probe()) && portBelongsTo(opts.pid, port) && (!opts.ready || await opts.ready())) {
       return { ready: true, elapsedMs: Date.now() - startedAt };
     }
     if (Date.now() - startedAt >= opts.timeoutMs) {
@@ -243,39 +245,57 @@ export function workerEnv(
   };
 }
 
-/**
- * Spawn one detached worker that keeps running after this process (and its
- * terminal) goes away. Output is appended to `logFile`.
- */
+interface WorkerLaunchOptions {
+  port: number;
+  host: string;
+  createdAt?: string;
+  capabilities?: readonly string[];
+  authToken?: string | null;
+}
+
+function workerLaunch(runtime: ResolvedRuntime, opts: WorkerLaunchOptions) {
+  const command = resolveRuntimeCommand(runtime);
+  const capabilities = resolveCapabilities(runtime, opts.capabilities);
+  if (runtime.kind === "agent") {
+    const config = prepareAgentInstance(
+      runtime, opts.port, opts.createdAt ?? new Date().toISOString(), capabilities.includes("a2a"),
+    );
+    return {
+      cmd: command.cmd,
+      args: [
+        "dev", "--host", opts.host, "--port", String(opts.port),
+        "--no-browser", "--no-reload", "--config", config,
+      ],
+      cwd: path.dirname(config),
+      env: { ...process.env, LANGGRAPH_CLI_NO_ANALYTICS: "1", LANGSMITH_TRACING: "false" },
+      shell: false,
+    };
+  }
+  const flag = runtime.inspector?.startFlag;
+  const args = [...command.args, "start", "--port", String(opts.port)];
+  if (flag && isInspectorBuilt(runtime.id, true)) args.push(flag);
+  return {
+    ...command,
+    args,
+    cwd: runtime.packagePath,
+    env: workerEnv(opts.port, opts.host, capabilityEnv(runtime, capabilities, opts.authToken ?? null)),
+  };
+}
+
+/** Spawn a worker that outlives the console, appending its output to the worker log. */
 export function spawnDetachedWorker(
   runtime: ResolvedRuntime,
-  opts: {
-    port: number;
-    host: string;
-    logFile: string;
-    capabilities?: readonly string[];
-    authToken?: string | null;
-  },
+  opts: WorkerLaunchOptions & { logFile: string },
 ): number {
   ensureRunDirs();
-  const { cmd, args, shell } = resolveRuntimeCommand(runtime);
+  const { cmd, args, ...launch } = workerLaunch(runtime, opts);
   const fd = fs.openSync(opts.logFile, "a");
 
   try {
-    const child = spawn(cmd, [...args, ...workerStartArgs(runtime, opts.port)], {
-      cwd: runtime.packagePath,
-      env: workerEnv(
-        opts.port,
-        opts.host,
-        capabilityEnv(
-          runtime,
-          resolveCapabilities(runtime, opts.capabilities),
-          opts.authToken ?? null,
-        ),
-      ),
+    const child = spawn(cmd, args, {
+      ...launch,
       detached: true,
       stdio: ["ignore", fd, fd],
-      shell,
     });
 
     // Detached children are unref'd so the launcher can exit immediately.
@@ -299,22 +319,8 @@ export function spawnForegroundWorker(
   capabilities?: readonly string[],
   authToken: string | null = null,
 ): ChildProcess {
-  const { cmd, args, shell } = resolveRuntimeCommand(runtime);
-  return spawn(cmd, [...args, ...workerStartArgs(runtime, port)], {
-    cwd: runtime.packagePath,
-    env: workerEnv(
-      port,
-      host,
-      capabilityEnv(runtime, resolveCapabilities(runtime, capabilities), authToken),
-    ),
-    stdio: "inherit",
-    shell,
-  });
-}
-
-function workerStartArgs(runtime: ResolvedRuntime, port: number): string[] {
-  const flag = runtime.inspector.startFlag;
-  return ["start", "--port", String(port), ...(flag && isInspectorBuilt(runtime.id, true) ? [flag] : [])];
+  const { cmd, args, ...launch } = workerLaunch(runtime, { port, host, capabilities, authToken });
+  return spawn(cmd, args, { ...launch, stdio: "inherit" });
 }
 
 export interface TerminateResult {

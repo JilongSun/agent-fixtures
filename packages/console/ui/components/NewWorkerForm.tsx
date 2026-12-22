@@ -234,10 +234,10 @@ export function NewWorkerForm({
                     }
                   />
                   <span>
-                    {capability.label}
+                    {capability.id === "a2a" ? t("capability.a2a") : capability.label}
                     {capability.description && (
                       <span className="mt-0.5 block text-[11.5px] leading-snug text-ink-faint">
-                        {capability.description}
+                        {capability.id === "a2a" ? t("capability.a2aHint") : capability.description}
                       </span>
                     )}
                   </span>

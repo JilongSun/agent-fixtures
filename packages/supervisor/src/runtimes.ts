@@ -1,9 +1,7 @@
 /**
  * Worker runtimes.
  *
- * A "runtime" is a startable kind of worker (a workspace package that owns an
- * MCP server). Add one entry per runtime; entries whose package directory does
- * not exist yet are skipped, so a runtime can be declared before it lands.
+ * A runtime is a startable fixture. Entries without a package manifest are skipped.
  */
 
 import fs from "node:fs";
@@ -36,12 +34,13 @@ export interface ProtocolSpec {
 
 export interface WorkerRuntimeSpec {
   id: string;
+  kind: "mcp" | "agent";
   label: string;
   description: string;
   /** Workspace-relative directory owning the server; used as the spawn cwd. */
   packageDir: string;
   defaultPort: number;
-  inspector: {
+  inspector?: {
     path: string;
     serverParam: string;
     manifest: string;
@@ -61,6 +60,7 @@ export interface ResolvedRuntime extends Omit<WorkerRuntimeSpec, "packageDir"> {
 const RUNTIME_SPECS: WorkerRuntimeSpec[] = [
   {
     id: "v1",
+    kind: "mcp",
     label: "v1 · mcp-use 1.34.8",
     description:
       "Enterprise Operations Hub on the pinned mcp-use 1.x runtime (SEP-1865 widgets).",
@@ -72,6 +72,7 @@ const RUNTIME_SPECS: WorkerRuntimeSpec[] = [
   },
   {
     id: "v2",
+    kind: "mcp",
     label: "v2 · mcp-use 2.x",
     description: "MCP 2026 runtime with stateless legacy compatibility and MCP Apps.",
     packageDir: "packages/v2",
@@ -102,6 +103,23 @@ const RUNTIME_SPECS: WorkerRuntimeSpec[] = [
         // switch authentication on, so the disabled case clears it explicitly.
         envDisabled: { MCP_AUTH_TOKEN: "" },
         secretEnv: "MCP_AUTH_TOKEN",
+      },
+    ],
+    protocols: [],
+  },
+  {
+    id: "deepagents",
+    kind: "agent",
+    label: "Deep Agents",
+    description: "Deterministic LangGraph Agent Server for host testing.",
+    packageDir: "packages/deepagents",
+    defaultPort: 2024,
+    capabilities: [
+      {
+        id: "a2a",
+        label: "Expose A2A",
+        description: "Enable the native Agent Card and A2A JSON-RPC endpoint.",
+        defaultEnabled: false,
       },
     ],
     protocols: [],
@@ -161,7 +179,9 @@ export function capabilityEnv(
 
 export function listRuntimes(): ResolvedRuntime[] {
   return RUNTIME_SPECS.filter((spec) =>
-    fs.existsSync(path.join(WORKSPACE_ROOT, spec.packageDir, "package.json")),
+    fs.existsSync(
+      path.join(WORKSPACE_ROOT, spec.packageDir, spec.kind === "agent" ? "pyproject.toml" : "package.json"),
+    ),
   ).map(({ packageDir, ...spec }) => ({
     ...spec,
     packagePath: path.join(WORKSPACE_ROOT, packageDir),
@@ -191,7 +211,7 @@ export function isInspectorBuilt(runtimeId: string, fresh = false): boolean {
 
   const runtime = getRuntime(runtimeId);
   let value = false;
-  if (runtime !== undefined) {
+  if (runtime?.inspector) {
     try {
       const manifest = JSON.parse(
         fs.readFileSync(path.join(runtime.packagePath, runtime.inspector.manifest), "utf8"),
@@ -212,6 +232,9 @@ export function resolveRuntimeCommand(runtime: ResolvedRuntime): {
   args: string[];
   shell: boolean;
 } {
+  if (runtime.kind === "agent") {
+    return { cmd: path.join(runtime.packagePath, ".venv", "bin", "langgraph"), args: [], shell: false };
+  }
   const bin = path.join(runtime.packagePath, "node_modules", ".bin", "mcp-use");
   if (fs.existsSync(bin)) return { cmd: bin, args: [], shell: false };
   // Fallback: let npx find a globally installed mcp-use.

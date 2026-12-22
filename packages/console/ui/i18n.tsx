@@ -105,6 +105,11 @@ const DICT = {
   "form.port": { zh: "起始端口", en: "Base port" },
   "form.portAuto": { zh: "自动分配", en: "Auto-assign" },
   "form.capabilities": { zh: "能力（启动时生效）", en: "Capabilities (applied at startup)" },
+  "capability.a2a": { zh: "暴露 A2A", en: "Expose A2A" },
+  "capability.a2aHint": {
+    zh: "启用 Agent Server 原生的 Agent Card 和 A2A JSON-RPC 端点。",
+    en: "Enable the native Agent Card and A2A JSON-RPC endpoint.",
+  },
   "form.name": { zh: "名称（可选）", en: "Name (optional)" },
   "form.nameHint": { zh: "留空则使用 worker-<端口>", en: "Defaults to worker-<port>" },
   "form.hint": {
@@ -124,6 +129,9 @@ const DICT = {
   "detail.endpoint": { zh: "MCP 端点", en: "MCP endpoint" },
   "detail.host": { zh: "监听地址", en: "Bind address" },
   "detail.urls": { zh: "客户端访问地址", en: "Client URLs" },
+  "endpoint.langgraph": { zh: "LangGraph API", en: "LangGraph API" },
+  "endpoint.a2a-card": { zh: "A2A Agent Card", en: "A2A Agent Card" },
+  "endpoint.a2a-rpc": { zh: "A2A JSON-RPC", en: "A2A JSON-RPC" },
   "detail.desired": { zh: "期望状态", en: "Desired state" },
   "detail.desiredRunning": { zh: "运行", en: "running" },
   "detail.desiredStopped": { zh: "停止", en: "stopped" },

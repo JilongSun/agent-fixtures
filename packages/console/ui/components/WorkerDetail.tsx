@@ -84,23 +84,25 @@ export function WorkerDetail({
         <button className="btn btn-sm" onClick={() => onLogs(worker)}>
           {t("action.logs")}
         </button>
-        <span
-          title={
-            !worker.listening
-              ? t("inspector.disabledNotRunning")
-              : !worker.inspectorBuilt
-                ? t("inspector.disabledNotBuilt", { runtime: worker.runtime })
-                : undefined
-          }
-        >
-          <button
-            className="btn btn-sm btn-primary"
-            disabled={!worker.listening || !worker.inspectorBuilt}
-            onClick={() => onInspect(worker)}
+        {worker.runtimeKind === "mcp" && (
+          <span
+            title={
+              !worker.listening
+                ? t("inspector.disabledNotRunning")
+                : !worker.inspectorBuilt
+                  ? t("inspector.disabledNotBuilt", { runtime: worker.runtime })
+                  : undefined
+            }
           >
-            {t("action.inspector")}
-          </button>
-        </span>
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={!worker.listening || !worker.inspectorBuilt}
+              onClick={() => onInspect(worker)}
+            >
+              {t("action.inspector")}
+            </button>
+          </span>
+        )}
         <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => onRemove(worker)}>
           {t("action.remove")}
         </button>
@@ -154,6 +156,11 @@ export function WorkerDetail({
                 className="flex items-center justify-between gap-2 rounded-md border border-line bg-surface-muted px-2.5 py-1.5"
               >
                 <div className="min-w-0">
+                  {entry.kind && (
+                    <span className="mb-1 block text-[12px] text-ink-soft">
+                      {t(`endpoint.${entry.kind}`)}
+                    </span>
+                  )}
                   <span
                     className={`chip mr-1.5 border ${
                       entry.scope === "lan"
@@ -202,9 +209,11 @@ export function WorkerDetail({
                   <input
                     type="checkbox"
                     disabled
-                    defaultChecked={worker.capabilities.includes(capability.id)}
+                    checked={worker.capabilities.includes(capability.id)}
                   />
-                  <span className="text-ink-soft">{capability.label}</span>
+                  <span className="text-ink-soft">
+                    {capability.id === "a2a" ? t("capability.a2a") : capability.label}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -235,47 +244,51 @@ export function WorkerDetail({
           </section>
         )}
 
-        <div className="mt-6 flex items-center gap-2">
-          <h3 className="text-[11px] uppercase tracking-wider text-ink-faint">
-            {t("detail.reserved")}
-          </h3>
-          <span className="chip border border-warn-line bg-warn-soft text-warn">
-            {t("detail.planned")}
-          </span>
-        </div>
-
-        <section className="mt-3 rounded-lg border border-line bg-surface-muted p-3">
-          <div className="text-[12.5px] font-medium text-ink-soft">
-            {t("detail.protocol")}
-          </div>
-          <p className="mt-1 text-[12px] leading-relaxed text-ink-faint">
-            {t("detail.protocolHint")}
-          </p>
-          {protocols.length === 0 ? (
-            <p className="mt-2 text-[12.5px] text-ink-soft">
-              {t("detail.runtimeDefault")}
-              {worker.protocol !== null && (
-                <span className="mono ml-2 text-ink-faint">{worker.protocol.mcpVersion}</span>
-              )}
-            </p>
-          ) : (
-            <div className="mt-2 flex gap-4">
-              {protocols.map((protocol) => (
-                <label key={protocol.id} className="flex items-center gap-2 text-[12.5px]">
-                  <input
-                    type="radio"
-                    name={`protocol-${worker.id}`}
-                    disabled
-                    defaultChecked={worker.protocol?.mcpVersion === protocol.id}
-                  />
-                  <span className={protocol.available ? "text-ink-soft" : "text-ink-faint"}>
-                    {protocol.label}
-                  </span>
-                </label>
-              ))}
+        {worker.runtimeKind === "mcp" && (
+          <>
+            <div className="mt-6 flex items-center gap-2">
+              <h3 className="text-[11px] uppercase tracking-wider text-ink-faint">
+                {t("detail.reserved")}
+              </h3>
+              <span className="chip border border-warn-line bg-warn-soft text-warn">
+                {t("detail.planned")}
+              </span>
             </div>
-          )}
-        </section>
+
+            <section className="mt-3 rounded-lg border border-line bg-surface-muted p-3">
+              <div className="text-[12.5px] font-medium text-ink-soft">
+                {t("detail.protocol")}
+              </div>
+              <p className="mt-1 text-[12px] leading-relaxed text-ink-faint">
+                {t("detail.protocolHint")}
+              </p>
+              {protocols.length === 0 ? (
+                <p className="mt-2 text-[12.5px] text-ink-soft">
+                  {t("detail.runtimeDefault")}
+                  {worker.protocol !== null && (
+                    <span className="mono ml-2 text-ink-faint">{worker.protocol.mcpVersion}</span>
+                  )}
+                </p>
+              ) : (
+                <div className="mt-2 flex gap-4">
+                  {protocols.map((protocol) => (
+                    <label key={protocol.id} className="flex items-center gap-2 text-[12.5px]">
+                      <input
+                        type="radio"
+                        name={`protocol-${worker.id}`}
+                        disabled
+                        defaultChecked={worker.protocol?.mcpVersion === protocol.id}
+                      />
+                      <span className={protocol.available ? "text-ink-soft" : "text-ink-faint"}>
+                        {protocol.label}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
       </div>
     </aside>
   );
