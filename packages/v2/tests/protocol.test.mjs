@@ -79,6 +79,7 @@ test("modern and legacy protocol discovery and primitives", async () => {
     clientInfo: { name: "legacy-test", version: "1.0.0" },
   }, false);
   assert.equal(legacy.protocolVersion, "2025-11-25");
+  assert.match(legacy.instructions, /Hudson Office Supply.*simulated/);
   for (const modern of [true, false]) {
     const tools = await rpc("tools/list", {}, modern);
     assert.equal(tools.tools.length, 21);
@@ -175,9 +176,27 @@ async function askForApproval(caseId) {
   }, true, capabilities);
 }
 
-test("discovery introduces the simulation and serves business policies", async () => {
-  const discovery = await rpc("server/discover");
+test("discovery introduces the simulation and serves the three skills and their resources", async () => {
+  const extension = "io.modelcontextprotocol/skills";
+  const caps = { extensions: { [extension]: {} } };
+  const discovery = await rpc("server/discover", {}, true, caps);
+  assert.ok(discovery.capabilities.extensions[extension]);
   assert.match(discovery.instructions, /Hudson Office Supply.*simulated/);
+  const { skills } = await rpc("skills/list", {}, true, caps);
+  assert.deepEqual(skills.map((skill) => skill.frontmatter.name).sort(), [
+    "inventory-reconciliation", "operations-reporting", "order-exception-handling",
+  ]);
+  for (const { uri, frontmatter } of skills) {
+    const { skill } = await rpc("skills/get", { uri }, true, caps);
+    assert.ok(skill.resources.some((file) => file.uri === uri));
+    if (frontmatter.name === "operations-reporting") {
+      assert.ok(skill.resources.some((file) => file.uri.endsWith("/templates/weekly-brief.md")));
+    }
+    for (const file of skill.resources) {
+      const { contents } = await rpc("resources/read", { uri: file.uri }, true, caps);
+      assert.ok(contents[0].text.length > 0);
+    }
+  }
   const knowledge = await call("search-knowledge", { query: "", category: "operations" });
   assert.equal(knowledge.total, 4);
   for (const article of knowledge.results) {

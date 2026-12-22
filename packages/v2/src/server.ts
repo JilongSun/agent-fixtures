@@ -67,8 +67,10 @@ export const server = new MCPServer({
   version: "1.0.0",
   description: introduction,
   instructions: introduction +
+    " Use the inventory-reconciliation, order-exception-handling and operations-reporting skills for stock audits, cancellations/returns and weekly reviews." +
     " Read docs://company or search-knowledge (category operations) for teams and policies. Keep checks read-only unless asked to act." +
     " Only request-approval with a caseId can post a stock adjustment or cancel an order. Changes last until this worker restarts.",
+  skills: true,
   requestState: { verify: approvalState.verify },
   legacy,
 });
@@ -1031,7 +1033,7 @@ server.resource(
   async (uri) => jsonResource(uri, {
     name: "enterprise-ops-hub", version: "1.0.0", environment: "simulation",
     description: introduction, overview: "docs://company", warehouses: WAREHOUSES,
-    capabilities: { tools: true, resources: true, prompts: true, widgets: true },
+    capabilities: { tools: true, resources: true, prompts: true, widgets: true, skills: true },
     clientDependent: ["sampling", "elicitation", "roots", "progress"],
     limits: { maxPageSize: 50, maxSearchRadiusKm: 50, maxResultsPerQuery: 100 },
   })
