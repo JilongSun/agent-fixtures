@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "MCP server v1: mock_mcp — Enterprise Operations Hub (mcp-use@1.x, legacy protocol)",
+  "description": "MCP v1 fixture: Enterprise Operations Hub (mcp-use@1.x, legacy protocol)",
   "license": "MIT",
   "main": "index.ts",
   "scripts": {

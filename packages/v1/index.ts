@@ -7,7 +7,7 @@ const port = parseInt(process.env.PORT || "8760", 10);
 server.listen(port).then(() => {
   normalizeMcpAppsToolMetadata();
   const baseUrl = process.env.MCP_URL || `http://localhost:${port}`;
-  console.log("🚀 Mock MCP Server is running (HTTP mode)");
+  console.log("🚀 MCP v1 fixture is running (HTTP mode)");
   console.log(`   Inspector: ${baseUrl}/inspector`);
   console.log(`   MCP endpoint: ${baseUrl}/mcp`);
 });

@@ -1,5 +1,5 @@
 {
-  "name": "mock-mcp",
+  "name": "agent-fixtures",
   "private": true,
   "type": "module",
   "scripts": {

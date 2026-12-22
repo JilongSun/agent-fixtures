@@ -47,7 +47,7 @@ interface Options {
 }
 
 const USAGE = `
-mock-mcp worker console
+Agent Fixtures Console
 
 Usage:
   tsx server.ts [options]
@@ -202,7 +202,7 @@ async function main(): Promise<void> {
 
   const runtimes = listRuntimes();
 
-  console.log("\n🛰  mock-mcp worker console\n");
+  console.log("\n🛰  Agent Fixtures Console\n");
   if (options.dev) {
     console.log("   UI:       http://127.0.0.1:5173 (vite dev)");
   } else {

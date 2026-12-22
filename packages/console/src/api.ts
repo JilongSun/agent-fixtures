@@ -123,7 +123,7 @@ function runtimesPayload(): RuntimeDto[] {
 
 function metaPayload(ctx: ApiContext): MetaDto {
   return {
-    name: "mock-mcp worker console",
+    name: "Agent Fixtures Console",
     version: ctx.version,
     host: ctx.host,
     port: ctx.consolePort,

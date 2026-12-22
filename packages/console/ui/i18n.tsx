@@ -13,8 +13,8 @@ export type Lang = "zh" | "en";
 const STORAGE_KEY = "mock-mcp-console.lang";
 
 const DICT = {
-  "app.title": { zh: "Worker 控制台", en: "Worker Console" },
-  "app.subtitle": { zh: "mock-mcp 多 worker 管理中心", en: "mock-mcp multi-worker control plane" },
+  "app.title": { zh: "Agent Fixtures", en: "Agent Fixtures" },
+  "app.subtitle": { zh: "MCP 与 Agent 实例管理", en: "MCP and agent workers" },
   "app.loading": { zh: "加载中…", en: "Loading…" },
   "app.updatedAt": { zh: "更新于 {time}", en: "Updated {time}" },
   "app.autoRefreshOn": { zh: "自动刷新：开", en: "Auto-refresh: on" },

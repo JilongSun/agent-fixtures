@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Worker console: start, stop and supervise mock-mcp workers from a light web UI",
+  "description": "Web console for managing Agent Fixtures workers",
   "license": "MIT",
   "scripts": {
     "prebuild": "pnpm --filter @mock-mcp/supervisor build",
