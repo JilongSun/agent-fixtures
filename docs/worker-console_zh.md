@@ -2,8 +2,8 @@
 
 [English](./worker-console.md) | 简体中文
 
-Worker 控制台（`@mock-mcp/console`）是一个浅色 Web 界面加一组轻量 HTTP API，用于集中管理所有
-mock-mcp worker：启动、停止、重启、移除、查看状态、跟踪日志。
+Agent Fixtures 控制台（`@mock-mcp/console`）统一管理 MCP 和 Deep Agents 实例：
+启动、停止、重启、移除、查看状态和日志。
 
 ```bash
 pnpm console         # 必要时先构建 UI，然后**后台**运行在 :8790
@@ -13,6 +13,13 @@ pnpm console:run     # 改为前台运行（Ctrl+C 停止控制台）
 pnpm console:dev     # Vite 开发模式（热更新），UI 在 :5173，API 代理到 :8790
 pnpm build:console   # 仅构建 UI
 ```
+
+## Deep Agents 实例
+
+在 [`packages/deepagents`](../packages/deepagents/) 运行 `uv sync --managed-python --locked`，
+然后在控制台新增 worker 时选择 **Deep Agents**。创建时勾选「暴露 A2A」，才会开放原生的
+Agent Card 和 JSON-RPC 端点。在详情中可复制 LangGraph API 地址，以及启用后的两个 A2A 地址。
+它不会启动或依赖 MCP worker。参见 [夹具使用说明](../packages/deepagents/README.md)。
 
 ## 后台运行
 
@@ -52,7 +59,7 @@ console (detached) ──spawn──▶ worker A (detached，控制台退出后�
 
 ## 它是管理者，不是 worker
 
-控制台自身不运行任何 MCP 服务，它只负责拉起和通知**其他**进程，因此：
+控制台自身不运行夹具服务，它只负责拉起和通知**其他**进程，因此：
 
 - 一个控制台可以管理任意数量的 worker，包括不同运行时的 worker；
 - worker 以 detached 方式运行，控制台退出不会影响它们；
@@ -79,10 +86,11 @@ console (detached) ──spawn──▶ worker A (detached，控制台退出后�
 
 | 路径 | 用途 |
 |------|------|
-| `.run/workers.json` | worker 注册表（schema 版本 2） |
+| `.run/workers.json` | worker 注册表 |
 | `.run/console.json` | 后台控制台实例（PID/端口/日志） |
 | `.run/logs/<worker-id>.log` | 每个 worker 一个日志文件 |
 | `.run/logs/console-<port>.log` | 每个后台控制台一个日志文件 |
+| `.run/deepagents/<端口>-<创建时间毫秒>/` | 每个 Deep Agents 实例的本地状态，重启保留 |
 
 - 文件以原子方式写入（临时文件 + `rename`），读取方不会读到半截文件。
 - worker id 由端口派生（`w-8760`），因此重启会复用同一条记录与同一个日志文件。
@@ -100,9 +108,9 @@ console (detached) ──spawn──▶ worker A (detached，控制台退出后�
 
 | 状态 | 含义 |
 |------|------|
-| `running` | 进程存活，且端口由该 worker（或其子进程）绑定 |
-| `starting` | 存活，端口尚未绑定，距最近一次启动不足 60 秒 |
-| `unresponsive` | 存活，超过宽限期仍未绑定端口（卡死或被阻塞） |
+| `running` | 端口由该 worker 持有；Deep Agents 还需通过原生 `/ok` 检查 |
+| `starting` | 进程存活但尚未就绪，距最近一次启动不足 60 秒 |
+| `unresponsive` | 进程存活，超过宽限期仍未就绪 |
 | `stopping` | 已请求停止，进程尚未退出 |
 | `stopped` | 主动停止；记录保留，便于再次启动 |
 | `exited` | 未经停止请求而进程消失（崩溃） |
@@ -137,9 +145,9 @@ N 次。已停止与已退出的 worker 零成本（先探活再查归属）。�
 | 方法 | 路径 | 说明 |
 |--------|------|-------------|
 | `GET` | `/api/meta` | 控制台版本、host/port、注册表路径、轮询间隔、注册表健康状况 |
-| `GET` | `/api/runtimes` | 可启动的运行时（id、label、默认端口、预留的 capability/protocol 选项） |
+| `GET` | `/api/runtimes` | 可启动的运行时、默认端口和支持的能力 |
 | `GET` | `/api/workers` | 全部 worker 及实时状态，附汇总（数量、占用端口） |
-| `POST` | `/api/workers` | 创建并启动 worker：`{ runtime, host?, port?, count?, name? }` |
+| `POST` | `/api/workers` | 创建并启动 worker：`{ runtime, host?, port?, count?, name?, capabilities? }` |
 | `GET` | `/api/workers/:id` | 单个 worker |
 | `POST` | `/api/workers/:id/start` | 启动处于 stopped/exited 的记录 |
 | `POST` | `/api/workers/:id/stop` | 停止（SIGTERM → SIGKILL，随后释放端口） |
@@ -158,6 +166,8 @@ N 次。已停止与已退出的 worker 零成本（先探活再查归属）。�
 `host` 可传 `127.0.0.1`（默认）或 `0.0.0.0`。响应里每个 worker 都带 `host` 与 `urls` 数组 ——
 通配符绑定时局域网地址排在最前，并带 `scope: "lan"` 与所属网卡名，UI 据此提供一键复制。
 `GET /api/meta` 对控制台自身给出同样的信息，另含 `lanAddresses` 与允许的 host 取值。
+Deep Agents 的 `runtimeKind` 为 `"agent"`，每个地址带有 `kind`：`langgraph`、
+`a2a-card` 或 `a2a-rpc`，后两种只在启用 `capabilities: ["a2a"]` 时返回。
 
 ```bash
 # 在两个空闲端口上启动 worker
@@ -194,7 +204,7 @@ curl -s "http://127.0.0.1:8790/api/workers/w-8760/logs?lines=50"
 
 ## 调试台集成
 
-每个 worker 行可以打开内嵌的 MCP 调试台。调试台不由控制台运行：v1 使用
+每个 MCP worker 行可以打开内嵌调试台。调试台不由控制台运行：v1 使用
 `/inspector?autoConnect=<worker>/mcp`，v2 使用 `/mcp/inspector?server=<worker>/mcp`；
 控制台整屏嵌入对应地址。
 

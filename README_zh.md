@@ -1,23 +1,25 @@
-# Mock MCP Server
+# Agent Fixtures
 
 [English](./README.md) | 简体中文
 
-一个用于测试实现了 MCP Apps SEP-1865 协议的独立宿主的 Mock [Model Context Protocol](https://modelcontextprotocol.io) 服务器。它提供了一套贴近真实企业运维场景的数据集，包含工具（tools）、资源（resources）、提示词（prompts）以及交互式小组件（widgets）——无需任何真实的 API 或数据库。
+面向 Agent 宿主和客户端开发者的本地测试夹具。两类夹具彼此独立，可以通过同一个 [Worker 控制台](./docs/worker-console_zh.md) 管理。
 
-详细的工具参考、能力说明以及客户端配置指南请见 [`docs/`](./docs/)。
+- **Agent 连通测试**：[Deep Agents 夹具](./packages/deepagents/README.md)运行在原生 LangGraph Agent Server 上，可选 A2A，能用固定行为验证单轮和多轮对话，不需要真实模型或 LangSmith key。
+- **MCP 集成测试**：两套模拟 [MCP](https://modelcontextprotocol.io) 运行时，提供工具、资源、提示词和交互式 MCP Apps。v2 还提供 Skills 和 Hudson Office Supply 的有状态业务流程。详见 [MCP 能力说明](./docs/server-capabilities_zh.md)。
 
 ---
 
 ## 项目结构
 
 ```
-mock_mcp/
+agent-fixtures/
 ├── packages/
 │   ├── shared/        # @mock-mcp/shared     — mock 数据与工具函数
 │   ├── supervisor/    # @mock-mcp/supervisor — worker 注册表与生命周期
 │   ├── console/       # @mock-mcp/console    — 多 worker 管理控制台
 │   ├── v1/            # @mock-mcp/v1         — mcp-use@1.34.8 服务器
-│   └── v2/            # @mock-mcp/v2         — mcp-use@2.14.0 服务器
+│   ├── v2/            # @mock-mcp/v2         — mcp-use@2.14.0 服务器
+│   └── deepagents/    # Python / uv          — 原生 LangGraph Agent Server
 ├── public/            # 静态资源
 ├── docs/              # 工具参考、能力文档与 ADR
 └── README.md
@@ -27,21 +29,23 @@ mock_mcp/
 
 ## 快速开始
 
-要独立测试 Agent 宿主（无需 MCP worker），参见 [Deep Agents 夹具](./packages/deepagents/README.md)。
+### 启动控制台
 
-构建所有包及两个生产调试台，并管理控制台（v2 需要 Node.js >= 22.22.2）：
+构建控制台和两套 MCP 调试台（MCP v2 需要 Node.js >= 22.22.2）：
 
 ```bash
 pnpm install
-make build        # 或直接运行 make
+make build        # 构建控制台和 MCP 调试台
 make start        # 在后台启动控制台
 make stop         # 停止控制台；worker 继续运行
 ```
 
 打开 [http://127.0.0.1:8790](http://127.0.0.1:8790)，在控制台中创建 worker。
-构建不会自动重启已运行的 worker。
+创建 **Deep Agents** 实例前，先在 [`packages/deepagents`](./packages/deepagents/) 运行
+`uv sync --managed-python --locked`。需要 A2A 时勾选「暴露 A2A」，再从实例详情复制连接地址。
+如果只需要测试 Agent 连通，不想启动控制台或安装 Node.js，可使用 [独立启动命令](./packages/deepagents/README.md#standalone)。
 
-开发模式：
+### 直接运行 MCP worker
 
 ```bash
 pnpm install
@@ -289,7 +293,7 @@ v1 的小组件（`ui://widget/*`）仅支持 HTTP，其余能力可通过 stdio
     "enterprise-ops-hub": {
       "command": "npx",
       "args": ["tsx", "packages/v1/src/stdio.ts"],
-      "cwd": "/path/to/mock_mcp"
+      "cwd": "/path/to/agent-fixtures"
     }
   }
 }

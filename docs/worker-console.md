@@ -2,8 +2,8 @@
 
 English | [简体中文](./worker-console_zh.md)
 
-The worker console (`@mock-mcp/console`) is a light web UI plus a small HTTP API for managing
-every mock-mcp worker from one place: start, stop, restart, remove, watch status, tail logs.
+The Agent Fixtures Console (`@mock-mcp/console`) manages MCP and Deep Agents
+workers from one place: start, stop, restart, remove, check status, and read logs.
 
 ```bash
 pnpm console         # build the UI if needed, then serve in the BACKGROUND on :8790
@@ -13,6 +13,14 @@ pnpm console:run     # foreground instead (Ctrl+C stops the console)
 pnpm console:dev     # Vite dev server with HMR on :5173 (API proxied to :8790)
 pnpm build:console   # UI build only
 ```
+
+## Deep Agents workers
+
+Run `uv sync --managed-python --locked` in [`packages/deepagents`](../packages/deepagents/),
+then choose **Deep Agents** when adding a worker. Select **Expose A2A** at creation
+to expose the native Agent Card and JSON-RPC endpoints. The worker details let you
+copy the LangGraph API URL and, if enabled, both A2A URLs. It does not start or
+depend on an MCP worker. See the [fixture guide](../packages/deepagents/README.md).
 
 ## Running in the background
 
@@ -54,7 +62,7 @@ The only thing the console stops on exit is its own HTTP server (and the Vite ch
 
 ## It is a supervisor, not a worker
 
-The console never runs an MCP server itself. It spawns and signals *other* processes, so:
+The console never runs a fixture server itself. It spawns and signals *other* processes, so:
 
 - a single console manages any number of workers, including workers of different runtimes;
 - workers are detached and keep running when the console exits;
@@ -82,10 +90,11 @@ All supervisor state lives in the repository-root `.run/` directory (git-ignored
 
 | Path | Purpose |
 |------|---------|
-| `.run/workers.json` | Worker registry (schema version 2) |
+| `.run/workers.json` | Worker registry |
 | `.run/console.json` | Background console instances (PID/port/log) |
 | `.run/logs/<worker-id>.log` | One log file per worker |
 | `.run/logs/console-<port>.log` | One log file per background console |
+| `.run/deepagents/<port>-<created-at-ms>/` | A Deep Agents worker's local state, kept on restart |
 
 - The file is written atomically (temp file + `rename`), so a reader never sees a partial file.
 - Worker ids are derived from the port (`w-8760`), so restarting a worker reuses its record and log.
@@ -104,9 +113,9 @@ crashed worker whose port was taken over by another process must not look health
 
 | Status | Meaning |
 |--------|---------|
-| `running` | Process alive and the port is bound by this worker (or one of its children) |
-| `starting` | Alive, port not bound yet, less than 60s since the last start |
-| `unresponsive` | Alive, port still not bound after the grace period (hung or blocked) |
+| `running` | The worker owns its listener; Deep Agents also passes the native `/ok` check |
+| `starting` | Alive but not ready, less than 60s since the last start |
+| `unresponsive` | Alive but still not ready after the grace period |
 | `stopping` | Stop requested, process has not exited yet |
 | `stopped` | Stopped on purpose; the record is kept so it can be started again |
 | `exited` | Process is gone without a stop request (crash) |
@@ -146,9 +155,9 @@ Everything is JSON, bound to loopback. Errors use `{ "error": { "code": "...", "
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/meta` | Console version, host/port, registry paths, poll interval, registry health |
-| `GET` | `/api/runtimes` | Startable runtimes (id, label, default port, reserved capability/protocol options) |
+| `GET` | `/api/runtimes` | Startable runtimes, default ports, and supported capabilities |
 | `GET` | `/api/workers` | All workers with live status plus a summary (counts, ports in use) |
-| `POST` | `/api/workers` | Create + start worker(s): `{ runtime, host?, port?, count?, name? }` |
+| `POST` | `/api/workers` | Create + start worker(s): `{ runtime, host?, port?, count?, name?, capabilities? }` |
 | `GET` | `/api/workers/:id` | One worker |
 | `POST` | `/api/workers/:id/start` | Start a recorded worker that is stopped or exited |
 | `POST` | `/api/workers/:id/stop` | Stop it (SIGTERM → SIGKILL, then free the port) |
@@ -169,7 +178,9 @@ count down, matching `pnpm start:v1 -- --workers N`.
 `host` accepts `127.0.0.1` (default) or `0.0.0.0`. Every worker in the response carries `host` and a
 `urls` array — for a wildcard bind the LAN entries come first, each tagged `scope: "lan"` with the
 interface it belongs to, so the UI can offer them for copying. `GET /api/meta` exposes the same for
-the console itself, plus `lanAddresses` and the allowed hosts.
+the console itself, plus `lanAddresses` and the allowed hosts. For Deep Agents,
+`runtimeKind` is `"agent"` and the URL entries have a `kind`: `langgraph`,
+`a2a-card`, or `a2a-rpc`. The A2A entries appear only with `capabilities: ["a2a"]`.
 
 ```bash
 # Start two workers on free ports
@@ -208,7 +219,7 @@ selected runtime, while the console displays both.
 
 ## Inspector integration
 
-Each worker row links to an embedded MCP inspector. The console does not run it: v1 serves
+Each MCP worker row links to an embedded inspector. The console does not run it: v1 serves
 `/inspector` with `?autoConnect=<worker>/mcp`, while v2 serves `/mcp/inspector` with
 `?server=<worker>/mcp`. The console embeds the appropriate URL full-screen.
 
