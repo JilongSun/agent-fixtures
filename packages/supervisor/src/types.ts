@@ -18,6 +18,16 @@ export interface WorkerProtocol {
   legacy?: "stateless" | "reject";
 }
 
+export type ModelProvider = "openai";
+
+/** Model endpoint for an agent worker. The API key stays in the local registry. */
+export interface WorkerModelConfig {
+  provider: ModelProvider;
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+}
+
 export interface WorkerRecord {
   /** Stable id, derived from the port (`w-8760`), so restarts reuse it. */
   id: string;
@@ -46,6 +56,8 @@ export interface WorkerRecord {
   authToken: string | null;
   /** Reserved: protocol selection for this worker. */
   protocol: WorkerProtocol | null;
+  /** OpenAI-compatible model endpoint; `null` uses the deterministic fixture model. */
+  model: WorkerModelConfig | null;
 }
 
 export interface RegistryState {

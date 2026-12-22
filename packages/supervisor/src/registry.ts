@@ -13,8 +13,8 @@ import { LEGACY_STATE_FILE, LOG_DIR, STATE_FILE, ensureRunDirs } from "./paths.j
 import type { RegistryState, WorkerRecord } from "./types.js";
 
 // v3 added `host`; v4 made `capabilities` an explicit enabled set ([] = none);
-// v5 added the generated `authToken`.
-const STATE_VERSION = 5;
+// v5 added the generated `authToken`; v6 added per-worker model configuration.
+const STATE_VERSION = 6;
 
 export function workerIdFor(port: number): string {
   return `w-${port}`;
@@ -66,6 +66,7 @@ function migrateLegacy(raw: string): RegistryState | null {
           capabilities: [],
           authToken: null,
           protocol: null,
+          model: null,
         });
       }
     }
@@ -87,6 +88,7 @@ function normalizeWorker(worker: WorkerRecord, version: number): WorkerRecord {
     ...worker,
     host: worker.host ?? LOOPBACK_HOST,
     authToken: worker.authToken ?? null,
+    model: worker.model ?? null,
   };
   // Before v4 an empty list meant "runtime defaults", not "no capabilities".
   if (version < 4 && normalized.capabilities.length === 0) {
@@ -134,8 +136,13 @@ function writeState(state: RegistryState): void {
   ensureRunDirs();
   registryFault = null;
   const tmp = `${STATE_FILE}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`, "utf8");
+  // The registry can hold worker credentials (MCP bearer tokens, model API keys).
+  fs.writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`, {
+    encoding: "utf8",
+    mode: 0o600,
+  });
   fs.renameSync(tmp, STATE_FILE);
+  fs.chmodSync(STATE_FILE, 0o600);
 }
 
 export interface RegistryHealth {

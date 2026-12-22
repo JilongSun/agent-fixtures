@@ -115,6 +115,26 @@ export function WorkerDetail({
         </h3>
         <div className="mt-2">
           <Row label={t("column.runtime")}>{runtimeLabelFor(runtime, worker)}</Row>
+          {worker.runtimeKind === "agent" && (
+            <>
+              <Row label={t("detail.model")}>
+                {worker.model === null ? t("detail.modelFixture") : "OpenAI compatible"}
+              </Row>
+              {worker.model !== null && (
+                <>
+                  <Row label={t("detail.modelBaseUrl")}>
+                    <span className="mono">{worker.model.baseUrl}</span>
+                  </Row>
+                  <Row label={t("detail.modelName")}>
+                    <span className="mono">{worker.model.model}</span>
+                  </Row>
+                  <Row label={t("detail.modelApiKey")}>
+                    {worker.model.hasApiKey ? t("detail.modelApiKeySet") : t("summary.none")}
+                  </Row>
+                </>
+              )}
+            </>
+          )}
           <Row label={t("column.port")}>
             <span className="mono">{worker.port}</span>
             {worker.portTakenByOther && (

@@ -4,7 +4,7 @@ English | [简体中文](./README_zh.md)
 
 Local test fixtures for developers building agent hosts and clients. The two fixture types run independently and can be managed from one [worker console](./docs/worker-console.md).
 
-- **Agent connectivity:** A deterministic [Deep Agents fixture](./packages/deepagents/README.md) on the native LangGraph Agent Server, with optional A2A. Test single-turn and multi-turn conversations without a model provider or a LangSmith key.
+- **Agent connectivity:** A [Deep Agents fixture](./packages/deepagents/README.md) on the native LangGraph Agent Server, with optional A2A. It echoes deterministically by default or uses an OpenAI-compatible model configured in the console, and needs no LangSmith key.
 - **MCP integration:** Two mock [MCP](https://modelcontextprotocol.io) runtimes with tools, resources, prompts, and interactive MCP Apps. The v2 runtime also exposes Skills and stateful Hudson Office Supply workflows. See the [MCP capabilities](./docs/server-capabilities.md).
 
 ---
@@ -44,8 +44,10 @@ Open [http://127.0.0.1:8790](http://127.0.0.1:8790) and create workers in the co
 To create a **Deep Agents** worker, first run
 `uv sync --managed-python --locked` in [`packages/deepagents`](./packages/deepagents/).
 Choose **Expose A2A** only if the host needs A2A, then copy the connection URLs
-from the worker details. For an agent-only setup without the console or Node.js,
-see the [standalone launch commands](./packages/deepagents/README.md#standalone).
+from the worker details. Enable **Real model (OpenAI-compatible)** and enter the
+Base URL, Model, and API Key if you want a real model instead of the echo fixture.
+For an agent-only setup without the console or Node.js, see the
+[standalone launch commands](./packages/deepagents/README.md#standalone).
 
 ### Run MCP workers directly
 

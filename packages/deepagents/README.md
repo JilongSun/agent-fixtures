@@ -1,7 +1,8 @@
 # Deep Agents host fixture
 
 This fixture runs a real Deep Agents graph on the local LangGraph Agent Server.
-It does not need a model provider, a LangSmith key, Docker, or an MCP worker.
+By default it echoes messages deterministically and does not need a model
+provider, a LangSmith key, Docker, or an MCP worker.
 
 ## Console
 
@@ -11,6 +12,20 @@ select **Expose A2A** if the host needs that protocol. The worker details show
 the LangGraph API URL and, when enabled, the Agent Card and JSON-RPC URLs.
 Each Console-created worker has its own local state under `.run/deepagents/`;
 stopping or restarting a worker keeps its state.
+
+When creating a worker, enable **Real model (OpenAI-compatible)** to use any
+OpenAI-compatible chat completions endpoint: enter the Base URL, Model, and API
+Key. Leave it off to keep the deterministic echo model. The configuration applies
+to every worker in the batch and is reused on restart; the API key is stored only
+in the local `.run/workers.json` (mode `0600`) and is never returned by the API.
+The model must support tool calling, because Deep Agents registers its built-in
+planning and file tools.
+
+## Model selection
+
+The model endpoint is configured only in the Console form. The Console passes it
+to the worker process as private `DEEPAGENTS_*` environment variables; standalone
+runs started without them use the fixture echo model.
 
 ## Standalone
 

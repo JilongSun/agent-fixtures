@@ -22,6 +22,13 @@ to expose the native Agent Card and JSON-RPC endpoints. The worker details let y
 copy the LangGraph API URL and, if enabled, both A2A URLs. It does not start or
 depend on an MCP worker. See the [fixture guide](../packages/deepagents/README.md).
 
+The creation form also has an optional **Real model (OpenAI-compatible)** section:
+enable it and enter Base URL, Model, and API Key to call a compatible endpoint
+(for example DeepSeek, Qwen, or a local gateway). Leave it off to use the
+deterministic echo model. The model configuration is saved on the worker record
+and reused on restart; the API key is stored only in `.run/workers.json` (mode
+`0600`) and is never returned by the API.
+
 ## Running in the background
 
 `pnpm console` is detached, exactly like `pnpm start:v1` for workers: closing the terminal does not
@@ -97,6 +104,7 @@ All supervisor state lives in the repository-root `.run/` directory (git-ignored
 | `.run/deepagents/<port>-<created-at-ms>/` | A Deep Agents worker's local state, kept on restart |
 
 - The file is written atomically (temp file + `rename`), so a reader never sees a partial file.
+- The registry can contain credentials (MCP bearer tokens and model API keys), so it is written with mode `0600`.
 - Worker ids are derived from the port (`w-8760`), so restarting a worker reuses its record and log.
 - Workers started together share a `groupId` (`single-8760`, `multi-8760x3`), which is what the CLI
   groups its output by.
@@ -157,7 +165,7 @@ Everything is JSON, bound to loopback. Errors use `{ "error": { "code": "...", "
 | `GET` | `/api/meta` | Console version, host/port, registry paths, poll interval, registry health |
 | `GET` | `/api/runtimes` | Startable runtimes, default ports, and supported capabilities |
 | `GET` | `/api/workers` | All workers with live status plus a summary (counts, ports in use) |
-| `POST` | `/api/workers` | Create + start worker(s): `{ runtime, host?, port?, count?, name?, capabilities? }` |
+| `POST` | `/api/workers` | Create + start worker(s): `{ runtime, host?, port?, count?, name?, capabilities?, model? }` |
 | `GET` | `/api/workers/:id` | One worker |
 | `POST` | `/api/workers/:id/start` | Start a recorded worker that is stopped or exited |
 | `POST` | `/api/workers/:id/stop` | Stop it (SIGTERM → SIGKILL, then free the port) |
@@ -182,6 +190,10 @@ the console itself, plus `lanAddresses` and the allowed hosts. For Deep Agents,
 `runtimeKind` is `"agent"` and the URL entries have a `kind`: `langgraph`,
 `a2a-card`, or `a2a-rpc`. The A2A entries appear only with `capabilities: ["a2a"]`.
 
+Agent workers accept `model: { provider?: "openai", baseUrl, model, apiKey }`. All three
+connection fields are required when `model` is present. Responses expose `provider`,
+`baseUrl`, `model`, and `hasApiKey`, never the API key itself.
+
 ```bash
 # Start two workers on free ports
 curl -s -X POST http://127.0.0.1:8790/api/workers \
@@ -195,7 +207,8 @@ curl -s "http://127.0.0.1:8790/api/workers/w-8760/logs?lines=50"
 
 Useful error codes: `WORKER_EXISTS` (port already recorded — start/restart/remove that worker
 instead), `UNKNOWN_RUNTIME`, `ALREADY_RUNNING`, `PORT_BUSY` (the port is held by something that is
-not this worker, so a restart would only produce a worker that cannot bind), `NOT_FOUND`.
+not this worker, so a restart would only produce a worker that cannot bind), `INVALID_MODEL`
+(missing or malformed model configuration, or a model on a non-agent runtime), `NOT_FOUND`.
 
 ---
 

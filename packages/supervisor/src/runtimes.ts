@@ -111,7 +111,8 @@ const RUNTIME_SPECS: WorkerRuntimeSpec[] = [
     id: "deepagents",
     kind: "agent",
     label: "Deep Agents",
-    description: "Deterministic LangGraph Agent Server for host testing.",
+    description:
+      "Deep Agents on the native LangGraph Agent Server. Echoes by default; optionally use an OpenAI-compatible model.",
     packageDir: "packages/deepagents",
     defaultPort: 2024,
     capabilities: [

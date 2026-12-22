@@ -49,6 +49,7 @@ import {
   type ResolvedRuntime,
 } from "./runtimes.js";
 import type {
+  WorkerModelConfig,
   WorkerProtocol,
   WorkerRecord,
   WorkerStatus,
@@ -90,7 +91,53 @@ export interface StartWorkerOptions {
   /** Enabled capability ids; omit to use the runtime defaults. */
   capabilities?: string[];
   protocol?: WorkerProtocol | null;
+  /** OpenAI-compatible model endpoint for agent workers; omit for the fixture model. */
+  model?: WorkerModelConfig | null;
   groupId?: string;
+}
+
+function resolveModelConfig(
+  runtime: ResolvedRuntime,
+  raw: WorkerModelConfig | null | undefined,
+): WorkerModelConfig | null {
+  if (raw === undefined || raw === null) return null;
+  if (runtime.kind !== "agent") {
+    throw new SupervisorError(
+      "INVALID_MODEL",
+      `runtime "${runtime.id}" does not accept a model configuration`,
+    );
+  }
+  if (raw.provider !== "openai") {
+    throw new SupervisorError(
+      "INVALID_MODEL",
+      `unsupported model provider "${String(raw.provider)}" (expected "openai")`,
+    );
+  }
+  const baseUrl = typeof raw.baseUrl === "string" ? raw.baseUrl.trim() : "";
+  const model = typeof raw.model === "string" ? raw.model.trim() : "";
+  const apiKey = typeof raw.apiKey === "string" ? raw.apiKey.trim() : "";
+  const missing = [
+    baseUrl === "" ? "baseUrl" : null,
+    model === "" ? "model" : null,
+    apiKey === "" ? "apiKey" : null,
+  ].filter((entry): entry is string => entry !== null);
+  if (missing.length > 0) {
+    throw new SupervisorError(
+      "INVALID_MODEL",
+      `model configuration requires ${missing.join(", ")}`,
+    );
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new SupervisorError("INVALID_MODEL", `model baseUrl is not a valid URL (got "${baseUrl}")`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new SupervisorError("INVALID_MODEL", "model baseUrl must use http or https");
+  }
+  return { provider: "openai", baseUrl, model, apiKey };
 }
 
 function resolveRequestedCapabilities(
@@ -176,6 +223,7 @@ export async function startWorker(options: StartWorkerOptions): Promise<WorkerRe
   assertPort(options.port);
   const host = requireHost(options.host);
   const capabilities = resolveRequestedCapabilities(runtime, options.capabilities);
+  const model = resolveModelConfig(runtime, options.model);
 
   // Fail fast instead of spawning a process that can never bind: the readiness
   // wait would otherwise burn its whole budget (~45s) before reporting the same
@@ -215,6 +263,7 @@ export async function startWorker(options: StartWorkerOptions): Promise<WorkerRe
     capabilities,
     authToken: authTokenFor(runtime, capabilities, null),
     protocol: options.protocol ?? null,
+    model,
   };
 
   record.pid = spawnDetachedWorker(runtime, record);

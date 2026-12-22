@@ -7,7 +7,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { prepareAgentInstance } from "./deepagents.js";
+import { agentEnvironment, prepareAgentInstance } from "./deepagents.js";
 import { isWildcardHost, resolveMcpUrl } from "./network.js";
 import { ensureRunDirs } from "./paths.js";
 import {
@@ -17,6 +17,7 @@ import {
   resolveRuntimeCommand,
   type ResolvedRuntime,
 } from "./runtimes.js";
+import type { WorkerModelConfig } from "./types.js";
 
 export const STOP_TIMEOUT_MS = 8_000;
 const POLL_INTERVAL_MS = 100;
@@ -251,6 +252,7 @@ interface WorkerLaunchOptions {
   createdAt?: string;
   capabilities?: readonly string[];
   authToken?: string | null;
+  model?: WorkerModelConfig | null;
 }
 
 function workerLaunch(runtime: ResolvedRuntime, opts: WorkerLaunchOptions) {
@@ -267,7 +269,7 @@ function workerLaunch(runtime: ResolvedRuntime, opts: WorkerLaunchOptions) {
         "--no-browser", "--no-reload", "--config", config,
       ],
       cwd: path.dirname(config),
-      env: { ...process.env, LANGGRAPH_CLI_NO_ANALYTICS: "1", LANGSMITH_TRACING: "false" },
+      env: { ...process.env, ...agentEnvironment(opts.model ?? null) },
       shell: false,
     };
   }

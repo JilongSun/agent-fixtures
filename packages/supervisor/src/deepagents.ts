@@ -5,10 +5,33 @@ import path from "node:path";
 import { accessUrls, LOOPBACK_HOST } from "./network.js";
 import { RUN_DIR } from "./paths.js";
 import type { ResolvedRuntime } from "./runtimes.js";
-import type { WorkerEndpoint } from "./types.js";
+import type { WorkerEndpoint, WorkerModelConfig } from "./types.js";
 
 function agentConfig(runtime: ResolvedRuntime, a2a: boolean): string {
   return path.join(runtime.packagePath, a2a ? "langgraph.a2a.json" : "langgraph.json");
+}
+
+/**
+ * Environment for the LangGraph Agent Server. Explicit values also override
+ * any inherited DEEPAGENTS_* variables, so a shell profile cannot silently
+ * switch a worker away from its recorded mode or endpoint.
+ */
+export function agentEnvironment(model: WorkerModelConfig | null): Record<string, string> {
+  const env: Record<string, string> = {
+    LANGGRAPH_CLI_NO_ANALYTICS: "1",
+    LANGSMITH_TRACING: "false",
+    DEEPAGENTS_PROVIDER: model?.provider ?? "fixture",
+    DEEPAGENTS_BASE_URL: "",
+    DEEPAGENTS_MODEL: "",
+    DEEPAGENTS_API_KEY: "",
+  };
+  if (model !== null) {
+    env.DEEPAGENTS_PROVIDER = model.provider;
+    env.DEEPAGENTS_BASE_URL = model.baseUrl;
+    env.DEEPAGENTS_MODEL = model.model;
+    env.DEEPAGENTS_API_KEY = model.apiKey;
+  }
+  return env;
 }
 
 export function agentInstanceConfig(port: number, createdAt: string): string {

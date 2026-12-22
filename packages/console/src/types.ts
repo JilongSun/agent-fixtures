@@ -20,6 +20,20 @@ export interface AccessUrlDto {
   iface?: string;
 }
 
+export interface ModelConfigDto {
+  provider: "openai";
+  baseUrl: string;
+  model: string;
+  hasApiKey: boolean;
+}
+
+export interface WorkerModelRequestDto {
+  provider?: "openai";
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+}
+
 export interface WorkerDto {
   id: string;
   name: string;
@@ -52,6 +66,8 @@ export interface WorkerDto {
   authToken: string | null;
   /** Reserved: protocol selection for this worker. */
   protocol: { mcpVersion: string; legacy?: string } | null;
+  /** Agent model configuration; the API key is never included. */
+  model: ModelConfigDto | null;
 }
 
 export interface WorkersSummaryDto {
@@ -89,6 +105,8 @@ export interface RuntimeDto {
   label: string;
   description: string;
   defaultPort: number;
+  /** Whether new workers of this runtime accept an OpenAI-compatible model config. */
+  modelConfig: boolean;
   /** Capability groups a worker of this runtime may start with. */
   capabilities: CapabilityDto[];
   /** Reserved: protocol era options (not wired up yet). */
@@ -179,4 +197,6 @@ export interface CreateWorkerRequestDto {
   capabilities?: string[];
   /** Reserved. */
   protocol?: { mcpVersion: string; legacy?: string } | null;
+  /** Optional OpenAI-compatible model for agent runtimes. */
+  model?: WorkerModelRequestDto | null;
 }

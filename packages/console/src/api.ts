@@ -27,6 +27,7 @@ import {
   startRecordedWorker,
   startWorker,
   stopWorker,
+  type WorkerModelConfig,
   type WorkerProtocol,
   type WorkerRecord,
   type WorkerView,
@@ -84,6 +85,14 @@ function toDto(view: WorkerView): WorkerDto {
     capabilities: view.capabilities,
     authToken: view.authToken,
     protocol: view.protocol,
+    model: view.model === null
+      ? null
+      : {
+          provider: view.model.provider,
+          baseUrl: view.model.baseUrl,
+          model: view.model.model,
+          hasApiKey: view.model.apiKey !== "",
+        },
   };
 }
 
@@ -111,6 +120,7 @@ function runtimesPayload(): RuntimeDto[] {
     label: runtime.label,
     description: runtime.description,
     defaultPort: runtime.defaultPort,
+    modelConfig: runtime.kind === "agent",
     capabilities: runtime.capabilities.map(({ id, label, description, defaultEnabled }) => ({
       id,
       label,
@@ -285,6 +295,46 @@ function parseRuntimeId(raw: unknown): string {
   return raw.trim();
 }
 
+function parseModel(raw: unknown): WorkerModelConfig | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new HttpError(400, "INVALID_MODEL", "model must be an object");
+  }
+  const candidate = raw as Record<string, unknown>;
+  if (candidate.provider !== undefined && candidate.provider !== "openai") {
+    throw new HttpError(
+      400,
+      "INVALID_MODEL",
+      `unsupported model provider "${String(candidate.provider)}" (expected "openai")`,
+    );
+  }
+  const baseUrl = typeof candidate.baseUrl === "string" ? candidate.baseUrl.trim() : "";
+  const model = typeof candidate.model === "string" ? candidate.model.trim() : "";
+  const apiKey = typeof candidate.apiKey === "string" ? candidate.apiKey.trim() : "";
+  const missing = [
+    baseUrl === "" ? "baseUrl" : null,
+    model === "" ? "model" : null,
+    apiKey === "" ? "apiKey" : null,
+  ].filter((entry): entry is string => entry !== null);
+  if (missing.length > 0) {
+    throw new HttpError(
+      400,
+      "INVALID_MODEL",
+      `model configuration requires ${missing.join(", ")}`,
+    );
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new HttpError(400, "INVALID_MODEL", `model baseUrl is not a valid URL (got "${baseUrl}")`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new HttpError(400, "INVALID_MODEL", "model baseUrl must use http or https");
+  }
+  return { provider: "openai", baseUrl, model, apiKey };
+}
+
 function parsePort(raw: unknown): number | "auto" {
   if (raw === undefined || raw === null || raw === "auto" || raw === "") return "auto";
   const value = Number(raw);
@@ -349,6 +399,10 @@ async function createWorkers(
   const baseName = typeof body.name === "string" ? body.name.trim() : "";
   const capabilities = Array.isArray(body.capabilities) ? body.capabilities : undefined;
   const protocol = (body.protocol ?? null) as WorkerProtocol | null;
+  const model = parseModel(body.model);
+  if (model !== null && getRuntime(runtimeId)?.kind !== "agent") {
+    throw new HttpError(400, "INVALID_MODEL", "model configuration is only supported for agent runtimes");
+  }
 
   const started: WorkerRecord[] = [];
   try {
@@ -363,6 +417,7 @@ async function createWorkers(
           name,
           capabilities,
           protocol,
+          model,
           groupId,
         }),
       );

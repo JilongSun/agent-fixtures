@@ -7,7 +7,9 @@
 
 export type {
   DesiredState,
+  ModelProvider,
   RegistryState,
+  WorkerModelConfig,
   WorkerProtocol,
   WorkerRecord,
   WorkerStatus,
@@ -68,6 +70,8 @@ export {
   type ResolvedRuntime,
   type WorkerRuntimeSpec,
 } from "./runtimes.js";
+
+export { agentEnvironment } from "./deepagents.js";
 
 export {
   FORCE_KILL_TIMEOUT_MS,

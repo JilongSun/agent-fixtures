@@ -4,7 +4,7 @@
 
 面向 Agent 宿主和客户端开发者的本地测试夹具。两类夹具彼此独立，可以通过同一个 [Worker 控制台](./docs/worker-console_zh.md) 管理。
 
-- **Agent 连通测试**：[Deep Agents 夹具](./packages/deepagents/README.md)运行在原生 LangGraph Agent Server 上，可选 A2A，能用固定行为验证单轮和多轮对话，不需要真实模型或 LangSmith key。
+- **Agent 连通测试**：[Deep Agents 夹具](./packages/deepagents/README.md)运行在原生 LangGraph Agent Server 上，可选 A2A。默认用固定回声模型，也可以使用控制台配置的 OpenAI 兼容真实模型，不需要 LangSmith key。
 - **MCP 集成测试**：两套模拟 [MCP](https://modelcontextprotocol.io) 运行时，提供工具、资源、提示词和交互式 MCP Apps。v2 还提供 Skills 和 Hudson Office Supply 的有状态业务流程。详见 [MCP 能力说明](./docs/server-capabilities_zh.md)。
 
 ---
@@ -43,6 +43,7 @@ make stop         # 停止控制台；worker 继续运行
 打开 [http://127.0.0.1:8790](http://127.0.0.1:8790)，在控制台中创建 worker。
 创建 **Deep Agents** 实例前，先在 [`packages/deepagents`](./packages/deepagents/) 运行
 `uv sync --managed-python --locked`。需要 A2A 时勾选「暴露 A2A」，再从实例详情复制连接地址。
+如果要使用真实模型而不是回声夹具，勾选「真实模型（OpenAI 兼容）」并填写 Base URL、Model 和 API Key。
 如果只需要测试 Agent 连通，不想启动控制台或安装 Node.js，可使用 [独立启动命令](./packages/deepagents/README.md#standalone)。
 
 ### 直接运行 MCP worker

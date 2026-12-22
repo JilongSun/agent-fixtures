@@ -21,6 +21,11 @@ pnpm build:console   # 仅构建 UI
 Agent Card 和 JSON-RPC 端点。在详情中可复制 LangGraph API 地址，以及启用后的两个 A2A 地址。
 它不会启动或依赖 MCP worker。参见 [夹具使用说明](../packages/deepagents/README.md)。
 
+创建表单还提供可选的「真实模型（OpenAI 兼容）」：启用后填写 Base URL、Model 和 API Key，
+即可调用任意 OpenAI 兼容端点（例如 DeepSeek、通义千问或本地网关）；不启用时使用固定回声模型。
+模型配置会保存在 worker 记录中并在重启后复用；API Key 只写入本地 `.run/workers.json`
+（权限 `0600`），API 不会回传。
+
 ## 后台运行
 
 `pnpm console` 与 worker 的 `pnpm start:v1` 一样是 detached 的：关闭终端不会停止它。它把
@@ -93,6 +98,7 @@ console (detached) ──spawn──▶ worker A (detached，控制台退出后�
 | `.run/deepagents/<端口>-<创建时间毫秒>/` | 每个 Deep Agents 实例的本地状态，重启保留 |
 
 - 文件以原子方式写入（临时文件 + `rename`），读取方不会读到半截文件。
+- 注册表可能包含凭据（MCP bearer token 与模型 API Key），因此文件权限固定为 `0600`。
 - worker id 由端口派生（`w-8760`），因此重启会复用同一条记录与同一个日志文件。
 - 一起启动的 worker 共享 `groupId`（`single-8760`、`multi-8760x3`），CLI 的输出即按它分组。
 - 旧版 CLI 写下的 job 结构状态文件（`packages/v1/.run/processes.json`）会在首次读取时自动
@@ -147,7 +153,7 @@ N 次。已停止与已退出的 worker 零成本（先探活再查归属）。�
 | `GET` | `/api/meta` | 控制台版本、host/port、注册表路径、轮询间隔、注册表健康状况 |
 | `GET` | `/api/runtimes` | 可启动的运行时、默认端口和支持的能力 |
 | `GET` | `/api/workers` | 全部 worker 及实时状态，附汇总（数量、占用端口） |
-| `POST` | `/api/workers` | 创建并启动 worker：`{ runtime, host?, port?, count?, name?, capabilities? }` |
+| `POST` | `/api/workers` | 创建并启动 worker：`{ runtime, host?, port?, count?, name?, capabilities?, model? }` |
 | `GET` | `/api/workers/:id` | 单个 worker |
 | `POST` | `/api/workers/:id/start` | 启动处于 stopped/exited 的记录 |
 | `POST` | `/api/workers/:id/stop` | 停止（SIGTERM → SIGKILL，随后释放端口） |
@@ -169,6 +175,9 @@ N 次。已停止与已退出的 worker 零成本（先探活再查归属）。�
 Deep Agents 的 `runtimeKind` 为 `"agent"`，每个地址带有 `kind`：`langgraph`、
 `a2a-card` 或 `a2a-rpc`，后两种只在启用 `capabilities: ["a2a"]` 时返回。
 
+Agent 运行时接受 `model: { provider?: "openai", baseUrl, model, apiKey }`；只要提供 `model`，
+三个连接字段都必须填写。响应只返回 `provider`、`baseUrl`、`model` 和 `hasApiKey`，不会包含 API Key。
+
 ```bash
 # 在两个空闲端口上启动 worker
 curl -s -X POST http://127.0.0.1:8790/api/workers \
@@ -182,7 +191,8 @@ curl -s "http://127.0.0.1:8790/api/workers/w-8760/logs?lines=50"
 
 常见错误码：`WORKER_EXISTS`（该端口已有记录，请改用该 worker 的 start/restart/remove）、
 `UNKNOWN_RUNTIME`、`ALREADY_RUNNING`、`PORT_BUSY`（端口被非本 worker 的进程占用，重启只会得到
-一个无法绑定的 worker）、`NOT_FOUND`。
+一个无法绑定的 worker）、`INVALID_MODEL`（模型配置缺失或格式错误，或给非 Agent 运行时配置模型）、
+`NOT_FOUND`。
 
 ---
 

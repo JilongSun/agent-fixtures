@@ -25,6 +25,10 @@ export function NewWorkerForm({
   const [count, setCount] = useState("1");
   const [name, setName] = useState("");
   const [disabledCapabilities, setDisabledCapabilities] = useState<string[]>([]);
+  const [useModel, setUseModel] = useState(false);
+  const [modelBaseUrl, setModelBaseUrl] = useState("");
+  const [modelName, setModelName] = useState("");
+  const [modelApiKey, setModelApiKey] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [plannedPorts, setPlannedPorts] = useState<number[]>([]);
@@ -91,6 +95,15 @@ export function NewWorkerForm({
       requestedPort = parsedPort;
     }
 
+    const wantsModel = runtime?.modelConfig === true && useModel;
+    if (
+      wantsModel &&
+      (modelBaseUrl.trim() === "" || modelName.trim() === "" || modelApiKey.trim() === "")
+    ) {
+      setError(t("form.modelRequired"));
+      return;
+    }
+
     setSubmitting(true);
     try {
       const enabledCapabilities = (runtime?.capabilities ?? []).filter(
@@ -105,6 +118,16 @@ export function NewWorkerForm({
         // Send the explicit set (even when empty) so unchecking everything disables all.
         ...((runtime?.capabilities.length ?? 0) > 0
           ? { capabilities: enabledCapabilities.map((capability) => capability.id) }
+          : {}),
+        ...(wantsModel
+          ? {
+              model: {
+                provider: "openai" as const,
+                baseUrl: modelBaseUrl.trim(),
+                model: modelName.trim(),
+                apiKey: modelApiKey.trim(),
+              },
+            }
           : {}),
       });
       onCreated(response.workers);
@@ -211,6 +234,68 @@ export function NewWorkerForm({
           />
         </label>
       </div>
+
+      {runtime?.modelConfig === true && (
+        <fieldset className="mt-3 rounded-lg border border-line bg-surface-muted p-3">
+          <legend className="px-1 text-[11px] uppercase tracking-wider text-ink-faint">
+            {t("form.model")}
+          </legend>
+          <label className="flex items-start gap-2 text-[12.5px] text-ink-soft">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={useModel}
+              onChange={(event) => setUseModel(event.target.checked)}
+            />
+            <span>
+              {t("form.modelEnable")}
+              <span className="mt-0.5 block text-[11.5px] leading-snug text-ink-faint">
+                {t("form.modelHint")}
+              </span>
+            </span>
+          </label>
+          {useModel && (
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <label className="block">
+                <span className="mb-1 block text-[11px] uppercase tracking-wider text-ink-faint">
+                  {t("form.modelBaseUrl")}
+                </span>
+                <input
+                  className="input"
+                  type="url"
+                  value={modelBaseUrl}
+                  placeholder={t("form.modelBaseUrlHint")}
+                  onChange={(event) => setModelBaseUrl(event.target.value)}
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11px] uppercase tracking-wider text-ink-faint">
+                  {t("form.modelName")}
+                </span>
+                <input
+                  className="input"
+                  value={modelName}
+                  placeholder={t("form.modelNameHint")}
+                  onChange={(event) => setModelName(event.target.value)}
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11px] uppercase tracking-wider text-ink-faint">
+                  {t("form.modelApiKey")}
+                </span>
+                <input
+                  className="input"
+                  type="password"
+                  autoComplete="new-password"
+                  value={modelApiKey}
+                  placeholder={t("form.modelApiKeyHint")}
+                  onChange={(event) => setModelApiKey(event.target.value)}
+                />
+              </label>
+            </div>
+          )}
+        </fieldset>
+      )}
 
       {runtime !== undefined && runtime.capabilities.length > 0 && (
         <fieldset className="mt-3 rounded-lg border border-line bg-surface-muted p-3">
