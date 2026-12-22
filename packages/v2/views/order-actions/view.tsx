@@ -8,6 +8,7 @@ const orderStatusSchema = z.enum(["pending", "processing", "shipped", "delivered
 const orderSchema = z.object({
   id: z.string(),
   customer: z.string(),
+  warehouse: z.string(),
   items: z.array(
     z.object({
       productId: z.string(),
@@ -84,6 +85,7 @@ export default function OrderActions() {
   const props = view.toolOutput;
   const sendFollowUp = useSendFollowUp();
   const { callTool } = useCallTool("apply-order-action");
+  const { callTool: openCase } = useCallTool("open-order-case");
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -154,6 +156,24 @@ export default function OrderActions() {
     void runAction({ action: "update-status", orderId: order.id, status }, () => setBusyOrderId(null));
   };
 
+  const requestCancellation = async (order: Order) => {
+    setFeedback(null);
+    setBusyOrderId(order.id);
+    try {
+      const result = await openCase({
+        orderId: order.id, action: "cancel", reason: "Cancellation requested by operator in Order Manager",
+      });
+      setFeedback({
+        tone: "success",
+        text: `${order.id} is not cancelled yet. Ask the assistant to request approval for ${result.structuredContent.id}.`,
+      });
+    } catch (err) {
+      setFeedback({ tone: "error", text: err instanceof Error ? err.message : "Request failed." });
+    } finally {
+      setBusyOrderId(null);
+    }
+  };
+
   const undo = () => {
     setIsUndoing(true);
     void runAction({ action: "undo", steps: 1 }, () => setIsUndoing(false));
@@ -176,7 +196,7 @@ export default function OrderActions() {
           <div>
             <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Order Manager</h2>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              {orders.length} of {view.toolOutput.total} order(s) shown · pick an action to update the mock order
+              {orders.length} of {view.toolOutput.total} order(s) shown · Undo reverses fulfillment steps only
             </p>
           </div>
           <div className="flex-shrink-0 flex items-center gap-2">
@@ -225,7 +245,7 @@ export default function OrderActions() {
               const sc = statusConfig[order.status];
               const next = advanceStatus[order.status];
               const isBusy = busyOrderId === order.id;
-              const canCancel = order.status !== "delivered" && order.status !== "cancelled";
+              const canCancel = order.status === "pending" || order.status === "processing";
 
               return (
                 <div
@@ -247,6 +267,7 @@ export default function OrderActions() {
                     <div className="flex items-center gap-3 mt-1 text-xs text-gray-400 dark:text-gray-500">
                       <span>📦 {order.items.length} item(s)</span>
                       <span>{formatCurrency(order.total)}</span>
+                      <span>{order.warehouse}</span>
                       {order.shippedAt && <span>🚚 {order.shippedAt}</span>}
                     </div>
                   </div>
@@ -255,7 +276,7 @@ export default function OrderActions() {
                     {next && (
                       <button
                         type="button"
-                        disabled={isBusy}
+                        disabled={busy}
                         onClick={() => changeStatus(order, next)}
                         className="px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       >
@@ -265,11 +286,11 @@ export default function OrderActions() {
                     {canCancel && (
                       <button
                         type="button"
-                        disabled={isBusy}
-                        onClick={() => changeStatus(order, "cancelled")}
+                        disabled={busy}
+                        onClick={() => void requestCancellation(order)}
                         className="px-3 py-1.5 text-xs font-medium rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       >
-                        Cancel
+                        Request cancellation
                       </button>
                     )}
                   </div>
@@ -298,7 +319,7 @@ export default function OrderActions() {
 
         {/* Footer */}
         <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700 text-xs text-gray-400 dark:text-gray-500 text-center">
-          Actions call <span className="font-mono">apply-order-action</span> — mock data, resets on restart
+          Simulated orders · Changes reset on restart
         </div>
       </div>
     </ThemeProvider>

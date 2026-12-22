@@ -13,6 +13,7 @@ const orderItemSchema = z.object({
 const orderSchema = z.object({
   id: z.string(),
   customer: z.string(),
+  warehouse: z.string(),
   items: z.array(orderItemSchema),
   total: z.number(),
   status: z.enum(["pending", "processing", "shipped", "delivered", "cancelled"]),
@@ -69,7 +70,7 @@ export default function OrderList() {
 
   const formatDate = (dateStr: string | null) => {
     if (!dateStr) return "—";
-    return new Date(dateStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    return new Date(dateStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   };
 
   const formatCurrency = (amount: number) => {
@@ -153,6 +154,7 @@ export default function OrderList() {
                   {/* Expanded items */}
                   {isExpanded && (
                     <div className="border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/30 px-4 py-3">
+                      <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">Warehouse: {order.warehouse}</p>
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="text-left text-xs text-gray-400 dark:text-gray-500 uppercase">

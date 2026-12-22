@@ -1,19 +1,31 @@
-import { timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { env } from "node:process";
-import { MCPServer, acceptedContent, inputRequired, inputResponse, text } from "mcp-use";
+import { MCPServer, acceptedContent, createRequestStateCodec, inputRequired, inputResponse, text } from "mcp-use";
 import { z } from "zod";
 import {
   getMockServerStatus,
-  mockDocuments,
+  mockDocuments as seedDocuments,
   mockKnowledgeBase,
   mockLocations,
-  mockOrders,
+  mockDelay,
   mockProducts,
-  mockUsers,
   paginate,
 } from "@mock-mcp/shared";
-import { mockDelay } from "@mock-mcp/shared";
-import type { MockLocation, MockOrder } from "@mock-mcp/shared";
+import type { MockLocation } from "@mock-mcp/shared";
+import { handbook, introduction } from "./handbook.js";
+import {
+  WAREHOUSES, auditItem, cases, caseSchema, changeFulfillment, decideCase,
+  openInventoryCase, openOrderCase, operationsReport, orders as mockOrders,
+  productDetails, staff, today,
+} from "./operations.js";
+
+type MockOrder = (typeof mockOrders)[number];
+type Document = (typeof seedDocuments)[number] & { recipientId?: string };
+const documents: Document[] = [...seedDocuments];
+const knowledge = [
+  ...mockKnowledgeBase,
+  ...handbook.map((article) => ({ ...article, category: "operations" })),
+];
 
 function object<T extends object>(data: T) {
   return { content: [{ type: "text" as const, text: JSON.stringify(data) }], structuredContent: data };
@@ -46,14 +58,18 @@ const legacy: "stateless" | "reject" = env.MCP_LEGACY === "reject" ? "reject" : 
  */
 const authToken = env.MCP_AUTH_TOKEN?.trim() || null;
 
+// A business approval round is valid only for the case presented by this worker.
+const approvalState = createRequestStateCodec<string>({ key: randomBytes(32) });
+
 export const server = new MCPServer({
   name: "enterprise-ops-hub",
-  title: "Enterprise Operations Hub",
+  title: "Hudson Office Supply · Enterprise Operations Hub",
   version: "1.0.0",
-  description:
-    "Enterprise operations platform providing team directory, product catalog, order management, knowledge base, location intelligence, analytics, and DevOps monitoring — all accessible through MCP tools, resources, prompts, and interactive visual widgets.",
-  instructions:
-    "You have access to the Enterprise Operations Hub. Use the tools to search users, browse products, manage orders, explore locations, generate reports, search the knowledge base, and monitor system health. Use the visual widgets for rich data presentation. For sensitive actions, use the approval workflow tools.",
+  description: introduction,
+  instructions: introduction +
+    " Read docs://company or search-knowledge (category operations) for teams and policies. Keep checks read-only unless asked to act." +
+    " Only request-approval with a caseId can post a stock adjustment or cancel an order. Changes last until this worker restarts.",
+  requestState: { verify: approvalState.verify },
   legacy,
 });
 
@@ -99,6 +115,10 @@ const productRowSchema = z.object({
   stock: z.number(),
   rating: z.number(),
   description: z.string(),
+  warehouse: z.enum(WAREHOUSES),
+  reservedStock: z.number(),
+  availableStock: z.number(),
+  reservations: z.array(z.object({ orderId: z.string(), quantity: z.number() })),
 });
 
 const orderItemSchema = z.object({
@@ -115,6 +135,7 @@ type OrderStatus = z.infer<typeof orderStatusSchema>;
 const orderRowSchema = z.object({
   id: z.string(),
   customer: z.string(),
+  warehouse: z.enum(WAREHOUSES),
   items: z.array(orderItemSchema),
   total: z.number(),
   status: orderStatusSchema,
@@ -141,9 +162,9 @@ export const searchUsers = server.tool(
   {
     name: "search-users",
     description:
-      "Search users across the organization by name, role, or department. Returns results in a visual widget with user cards showing avatars, roles, and departments.",
+      "Find staff by ID, name, email, role or department (e.g. Operations, Customer Care or manhattan-dc). These are not customer accounts.",
     schema: z.object({
-      query: z.string().optional().describe("Search query to match against user name or email"),
+      query: z.string().optional().describe("Staff ID, name, email or department"),
       role: z.enum(["admin", "editor", "viewer", "developer"]).optional().describe("Filter users by role"),
       limit: z.number().min(1).max(50).optional().default(20).describe("Maximum number of results to return"),
     }),
@@ -153,16 +174,16 @@ export const searchUsers = server.tool(
   },
   async ({ query, role, limit }) => {
     await mockDelay(400, 1200);
-    let results = mockUsers;
+    let results = staff;
     if (query) {
       const q = query.toLowerCase();
-      results = results.filter((u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.department.toLowerCase().includes(q));
+      results = staff.filter((user) => [user.id, user.name, user.email, user.department].some((value) => value.toLowerCase().includes(q)));
     }
     if (role) results = results.filter((u) => u.role === role);
     results = results.slice(0, limit);
     return widget({
       props: { query: query ?? "", role: role ?? null, results, total: results.length },
-      output: text(`Found ${results.length} user(s)${query ? ` matching "${query}"` : ""}${role ? ` with role "${role}"` : ""}`),
+      output: text(results.map((user) => [user.id, user.name, user.department, user.email].join(" · ")).join("\n") || "No matching staff."),
     });
   }
 );
@@ -171,16 +192,19 @@ export const searchUsers = server.tool(
 export const getProductDetails = server.tool(
   {
     name: "get-product-details",
-    description: "Get detailed product information including pricing, stock levels, ratings, and full description by product ID",
-    schema: z.object({ productId: z.string().describe("The product ID (e.g., 'p-001')") }),
+    description: "Get a product's price, book stock, reservations and availability at one warehouse. Use the same warehouse as the order or audit.",
+    schema: z.object({
+      productId: z.string().describe("The product ID (e.g., 'p-001')"),
+      warehouse: z.enum(WAREHOUSES).default("manhattan-dc"),
+    }),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     outputSchema: productRowSchema,
   },
-  async ({ productId }) => {
+  async ({ productId, warehouse }) => {
     await mockDelay(200, 600);
     const product = mockProducts.find((p) => p.id === productId);
     if (!product) return error(`Product "${productId}" not found. Available: ${mockProducts.map((p) => p.id).join(", ")}`);
-    return object(product);
+    return object(productDetails(warehouse, product));
   }
 );
 
@@ -188,9 +212,12 @@ export const getProductDetails = server.tool(
 export const listOrders = server.tool(
   {
     name: "list-orders",
-    description: "List orders with pagination and optional status filter. Displays in a visual widget with color-coded status badges and expandable line items.",
+    description: "Look up an exact orderId or list orders by customer, warehouse and status. Returns USD totals, line items and fulfillment dates.",
     schema: z.object({
-      status: z.enum(["pending", "processing", "shipped", "delivered", "cancelled"]).optional().describe("Filter orders by status"),
+      orderId: z.string().min(1).optional(),
+      customer: z.string().trim().min(1).optional().describe("Partial customer name"),
+      warehouse: z.enum(WAREHOUSES).optional(),
+      status: orderStatusSchema.optional().describe("Filter orders by status"),
       page: z.number().min(1).optional().default(1).describe("Page number (1-based)"),
       pageSize: z.number().min(5).max(50).optional().default(10).describe("Number of orders per page"),
     }),
@@ -198,13 +225,17 @@ export const listOrders = server.tool(
     outputSchema: z.object({ orders: z.array(orderRowSchema), page: z.number(), pageSize: z.number(), total: z.number(), totalPages: z.number() }),
     view: { name: "order-list" },
   },
-  async ({ status, page, pageSize }) => {
+  async ({ status, orderId, customer, warehouse, page, pageSize }) => {
     await mockDelay(500, 1500);
-    const filtered = status ? mockOrders.filter((o) => o.status === status) : mockOrders;
+    const filtered = mockOrders.filter((order) =>
+      (!status || order.status === status) && (!orderId || order.id === orderId) &&
+      (!warehouse || order.warehouse === warehouse) &&
+      (!customer || order.customer.toLowerCase().includes(customer.toLowerCase()))
+    );
     const paginated = paginate(filtered, page, pageSize);
     return widget({
-      props: { orders: paginated.data as MockOrder[], page: paginated.page, pageSize: paginated.pageSize, total: paginated.total, totalPages: paginated.totalPages },
-      output: text(`Showing page ${paginated.page} of ${paginated.totalPages} (${paginated.total} total orders)`),
+      props: { orders: paginated.data, page: paginated.page, pageSize: paginated.pageSize, total: paginated.total, totalPages: paginated.totalPages },
+      output: text(`Page ${page} (${paginated.total} orders): ${JSON.stringify(paginated.data)}`),
     });
   }
 );
@@ -213,23 +244,27 @@ export const listOrders = server.tool(
 export const createDocument = server.tool(
   {
     name: "create-document",
-    description: "Create a new document (report, memo, guide, or spec) with tags for categorization. Returns the created document metadata.",
+    description: "Save a document in this worker, optionally for a staff recipient. Does not send messages. Use get-document to read it back.",
     schema: z.object({
       title: z.string().min(1).describe("Document title"),
       content: z.string().min(1).describe("Document body content"),
       type: z.enum(["report", "memo", "guide", "spec"]).describe("Document type"),
-      tags: z.array(z.string()).optional().default([]).describe("List of tags for categorization"),
+      tags: z.array(z.string()).default([]).describe("List of tags for categorization"),
+      recipientId: z.string().min(1).optional().describe("Staff ID from search-users"),
     }),
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    outputSchema: z.object({ id: z.string(), title: z.string(), type: z.string(), createdAt: z.string(), tags: z.array(z.string()) }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    outputSchema: z.object({
+      id: z.string(), title: z.string(), type: z.string(), createdAt: z.string(), tags: z.array(z.string()),
+      status: z.string(), contentLength: z.number(), recipientId: z.string().optional(),
+    }),
   },
-  async ({ title, content, type, tags }) => {
+  async ({ title, content, type, tags, recipientId }) => {
     await mockDelay(300, 1000);
-    const docId = `doc-${String(mockDocuments.length + 1).padStart(3, "0")}`;
-    return object({
-      id: docId, title, type, createdAt: new Date().toISOString(), tags,
-      status: "created", contentLength: content.length,
-    });
+    if (recipientId && !staff.some((user) => user.id === recipientId)) return error("Unknown staff recipient.");
+    const id = `doc-${String(documents.length + 1).padStart(3, "0")}`;
+    const metadata = { id, title, type, createdAt: new Date().toISOString(), tags, recipientId };
+    documents.push({ ...metadata, content, author: "Operations assistant" });
+    return object({ ...metadata, status: "created", contentLength: content.length });
   }
 );
 
@@ -303,29 +338,51 @@ export const getLocationInfo = server.tool(
 export const generateReport = server.tool(
   {
     name: "generate-report",
-    description: "Generate an analytics report with key metrics across sales, usage, performance, or security domains. Supports multiple date ranges.",
+    description: "Use operations for a management report with booked sales, order IDs, fulfillment, current warehouse variances and open cases. Sales adds sample marketing metrics; usage, performance and security are sample telemetry.",
     schema: z.object({
-      reportType: z.enum(["sales", "usage", "performance", "security"]).describe("Type of report to generate"),
-      dateRange: z.enum(["7d", "30d", "90d", "1y"]).optional().default("30d").describe("Date range for the report data"),
+      reportType: z.enum(["operations", "sales", "usage", "performance", "security"]),
+      dateRange: z.enum(["week", "7d", "30d", "90d", "1y"]).optional().describe("week = Monday to today in New York. Defaults to week for operations and 30d otherwise."),
     }),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-    outputSchema: z.object({ reportType: z.string(), dateRange: z.string(), generatedAt: z.string(), metrics: z.record(z.string(), z.number()), summary: z.string() }),
+    outputSchema: z.object({
+      reportType: z.string(), dateRange: z.string(), generatedAt: z.string(),
+      metrics: z.record(z.string(), z.number()), summary: z.string(),
+      startDate: z.string().optional(), endDate: z.string().optional(), orderIds: z.array(z.string()).optional(),
+      unshippedOrderIds: z.array(z.string()).optional(), cancelledOrderIds: z.array(z.string()).optional(),
+      sites: z.array(z.object({
+        warehouse: z.enum(WAREHOUSES), discrepancies: z.number(), major: z.number(), openCases: z.array(z.string()),
+      })).optional(),
+    }),
   },
-  async ({ reportType, dateRange }) => {
+  async ({ reportType, dateRange = reportType === "operations" ? "week" : "30d" }) => {
     await mockDelay(800, 2500);
+    const metadata = { reportType, dateRange, generatedAt: new Date().toISOString() };
+    if (reportType === "operations" || reportType === "sales") {
+      const report = operationsReport(dateRange);
+      const { orders, cancelled, bookedSalesUSD, currentDiscrepancies, openCases } = report.metrics;
+      const summary = `${report.startDate} to ${report.endDate} (New York): ${orders} orders, ${cancelled} cancelled, USD ${bookedSalesUSD.toFixed(2)} booked. Currently ${currentDiscrepancies} stock variances and ${openCases} open cases.`;
+      if (reportType === "operations") return object({ ...metadata, ...report, summary });
+      // The shop has one order per customer and a sample funnel of 1,000 visits.
+      const bookedOrders = orders - cancelled;
+      return object({
+        ...metadata, ...report, summary: `${summary} Conversion and churn are simulated marketing metrics.`,
+        metrics: {
+          ...report.metrics, totalRevenue: bookedSalesUSD,
+          newCustomers: bookedOrders, conversionRate: bookedOrders / 1000, churnRate: 0.03,
+        },
+      });
+    }
     const metrics: Record<string, Record<string, number>> = {
-      sales: { totalRevenue: 125000 + Math.floor(Math.random() * 50000), avgOrderValue: 245 + Math.floor(Math.random() * 100), conversionRate: Math.round((0.032 + Math.random() * 0.02) * 10000) / 10000, newCustomers: 340 + Math.floor(Math.random() * 200), churnRate: Math.round((0.05 + Math.random() * 0.03) * 10000) / 10000 },
       usage: { dailyActiveUsers: 12500 + Math.floor(Math.random() * 5000), avgSessionMinutes: 12 + Math.floor(Math.random() * 20), apiCalls: 850000 + Math.floor(Math.random() * 200000), errorRate: Math.round((0.001 + Math.random() * 0.005) * 10000) / 10000, p99LatencyMs: 120 + Math.floor(Math.random() * 200) },
       performance: { uptimePercent: Math.round((99.9 + Math.random() * 0.099) * 100) / 100, avgResponseTimeMs: 45 + Math.floor(Math.random() * 80), throughputRps: 320 + Math.floor(Math.random() * 200), errorCount: Math.floor(Math.random() * 50), cpuAvgPercent: 35 + Math.floor(Math.random() * 40) },
       security: { blockedAttempts: 1200 + Math.floor(Math.random() * 3000), vulnerabilitiesFound: Math.floor(Math.random() * 15), patchesApplied: 8 + Math.floor(Math.random() * 12), mfaEnrollmentRate: Math.round((0.72 + Math.random() * 0.25) * 100) / 100, auditScore: 85 + Math.floor(Math.random() * 15) },
     };
     const summaries: Record<string, string> = {
-      sales: `Sales report covering the last ${dateRange}. Key metrics include total revenue, average order value, conversion rate, new customer acquisition, and churn rate.`,
       usage: `Usage report covering the last ${dateRange}. Key metrics include DAU, average session duration, API call volume, error rate, and P99 latency.`,
       performance: `Performance report covering the last ${dateRange}. Key metrics include uptime, average response time, throughput, error count, and CPU utilization.`,
       security: `Security report covering the last ${dateRange}. Key metrics include blocked attempts, vulnerabilities found, patches applied, MFA enrollment, and audit score.`,
     };
-    return object({ reportType, dateRange, generatedAt: new Date().toISOString(), metrics: metrics[reportType], summary: summaries[reportType] });
+    return object({ ...metadata, metrics: metrics[reportType], summary: summaries[reportType] });
   }
 );
 
@@ -333,10 +390,10 @@ export const generateReport = server.tool(
 export const searchKnowledge = server.tool(
   {
     name: "search-knowledge",
-    description: "Search the knowledge base for help articles and documentation. Supports filtering by category (account, API, general).",
+    description: "Find company or policy articles by keyword or ID (company, inventory-policy, order-policy, reporting-policy). Use category operations and an empty query for all business rules.",
     schema: z.object({
       query: z.string().describe("Search query for knowledge base articles"),
-      category: z.enum(["account", "api", "general"]).optional().describe("Filter by knowledge base category"),
+      category: z.enum(["account", "api", "general", "operations"]).optional().describe("Filter by knowledge base category"),
     }),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     outputSchema: z.object({ query: z.string(), results: z.array(z.object({ id: z.string(), title: z.string(), content: z.string(), category: z.string() })), total: z.number() }),
@@ -344,7 +401,7 @@ export const searchKnowledge = server.tool(
   async ({ query, category }) => {
     await mockDelay(300, 900);
     const q = query.toLowerCase();
-    let results = mockKnowledgeBase.filter((k) => k.title.toLowerCase().includes(q) || k.content.toLowerCase().includes(q));
+    let results = knowledge.filter((article) => [article.id, article.title, article.content].some((field) => field.toLowerCase().includes(q)));
     if (category) results = results.filter((k) => k.category === category);
     return object({ query, results, total: results.length });
   }
@@ -392,35 +449,60 @@ export const listRoots = server.tool(
 export const requestApproval = server.tool(
   {
     name: "request-approval",
-    description: "Request user approval via an elicitation form. Asks the user to approve or reject an action. Tests the elicitation capability of the MCP bridge.",
+    description: "With caseId, ask for human approval and immediately execute that pending cancellation or stock adjustment on acceptance. Without caseId, action is a standalone form demo with no business effect.",
     schema: z.object({
-      action: z.string().describe("The action requiring approval (e.g., 'delete-user', 'deploy-release')"),
-      details: z.string().optional().describe("Additional context for the approval request"),
+      caseId: z.string().min(1).optional().describe("Case with status pending_approval; omit action and details"),
+      action: z.string().min(1).optional().describe("Standalone form only, e.g. deploy-release"),
+      details: z.string().optional(),
     }),
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-    outputSchema: z.object({ approved: z.boolean(), reason: z.string(), note: z.string() }),
+    outputSchema: z.object({
+      approved: z.boolean(), reason: z.string(), note: z.string(), case: caseSchema.optional(),
+    }),
   },
-  async (params, ctx) => {
+  async ({ caseId, action, details }, ctx) => {
     await mockDelay(200, 500);
-    if (!ctx.client.can("elicitation")) {
-      return object({ approved: false, reason: "", note: "Client does not support elicitation capability. The bridge may not be forwarding this." });
+    if (caseId && (action || details)) return error("Supply only caseId for a business decision.");
+    if (!caseId && !action) return error("Provide a caseId or a standalone action.");
+    const record = caseId ? cases.find((entry) => entry.id === caseId) : undefined;
+    if (caseId && record?.status !== "pending_approval") return error("Unknown case or not awaiting approval.");
+    const elicitation = ctx.client.capabilities().elicitation;
+    if (!elicitation || (elicitation.url && !elicitation.form)) {
+      return object({ approved: false, reason: "", case: record, note: "Client does not support form elicitation. Nothing was executed." });
     }
     const schema = z.object({
       approved: z.boolean().describe("Approve this action?"),
       reason: z.string().optional().describe("Reason for your decision"),
     });
     const response = inputResponse(ctx.inputResponses, "approval");
-    if (response.kind === "elicit" && response.action !== "accept") {
-      return object({ approved: false, reason: "", note: `Approval ${response.action}.` });
-    }
+    const declined = response.kind === "elicit" && response.action !== "accept";
     const result = acceptedContent(ctx.inputResponses, "approval", schema);
-    if (!result) {
-      return inputRequired({ inputRequests: { approval: inputRequired.elicit({
-        message: `Approval needed: **${params.action}**${params.details ? `\n\n${params.details}` : ""}\n\nDo you approve this action?`,
-        requestedSchema: schema,
-      }) } });
+    if (!result && !declined) {
+      const message = record
+        ? `${record.id}: ${record.kind} · ${record.orderId ?? record.productId} · ${record.warehouse}\n${record.reason}\nApproval applies the change immediately.`
+        : `Approval needed: **${action}**${details ? `\n\n${details}` : ""}\n\nDo you approve this action?`;
+      return inputRequired({
+        requestState: record ? await approvalState.mint(record.id) : undefined,
+        inputRequests: { approval: inputRequired.elicit({ message, requestedSchema: schema }) },
+      });
     }
-    return object({ approved: result.approved, reason: result.reason ?? "", note: "Approval collected via elicitation." });
+    const approved = result?.approved ?? false;
+    const reason = result?.reason ?? (declined ? response.action : "");
+    if (!record) {
+      const note = declined ? `Approval ${response.action}.` : "Approval collected via elicitation.";
+      return object({ approved, reason, note });
+    }
+    if (ctx.requestState() !== record.id) return error("Resume the approval prompt for this exact case.");
+    const decision = decideCase(record, approved, reason);
+    if (typeof decision === "string") return error(decision);
+    if (approved && record.orderId) {
+      // A warehouse undo must never resurrect a cancelled order.
+      orderStatusHistory = orderStatusHistory.filter((change) => change.orderId !== record.orderId);
+    }
+    return object({
+      approved, reason, case: decision,
+      note: approved ? "Approved and applied." : "Declined. Order and inventory unchanged.",
+    });
   }
 );
 
@@ -548,7 +630,6 @@ export const getUserContext = server.tool(
 // scanned SKU is de-duplicated against every other SKU in the same transaction,
 // so per-SKU verification cost grows linearly with the batch. Pick a large
 // batch for a long task, a small one to keep the round trip short.
-const WAREHOUSES = ["manhattan-dc", "brooklyn-dc", "queens-dc"] as const;
 
 /** Simulated cost of one SKU-vs-SKU comparison inside a batch. */
 const SCAN_COMPARE_MS = 40;
@@ -560,41 +641,36 @@ function scanBudgetMs(skus: number, batchSize: number): number {
   return skus * batchSize * SCAN_COMPARE_MS;
 }
 
-/** Stable pseudo-random bucket, so a given SKU always reconciles the same way. */
-function inventoryNoise(seed: string): number {
-  let hash = 2166136261;
-  for (let index = 0; index < seed.length; index += 1) {
-    hash ^= seed.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
 const inventoryDiscrepancySchema = z.object({
   productId: z.string(),
   name: z.string(),
   systemStock: z.number(),
   countedStock: z.number(),
   delta: z.number(),
+  valueUSD: z.number(),
+  resolution: z.enum(["recount", "adjustment"]),
+  ownerId: z.string(),
 });
 
 export const auditWarehouseInventory = server.tool(
   {
     name: "audit-warehouse-inventory",
     description:
-      "Scan a warehouse's counted stock against catalogue inventory and return every discrepancy. The scan is genuinely slow — each batch waits on that site's warehouse system — so it reports per-batch progress and emits one structured log line per batch, but only when the client asks for them.",
+      "Compare physical counts with book stock at one warehouse. Read-only; returns discrepancies, owners and required actions. Request a progress token for per-batch updates.",
     schema: z.object({
       warehouse: z
         .enum(WAREHOUSES)
         .optional()
         .default("manhattan-dc")
         .describe("Warehouse site to audit"),
+      productId: z.string().min(1).optional().describe("Check one SKU, for example when verifying an adjustment"),
       category: z
         .enum(["Electronics", "Furniture", "Accessories"])
         .optional()
         .describe("Restrict the audit to a single product category"),
       batchSize: z
         .number()
+        .int()
         .min(1)
         .max(12)
         .optional()
@@ -606,6 +682,7 @@ export const auditWarehouseInventory = server.tool(
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     outputSchema: z.object({
       warehouse: z.enum(WAREHOUSES),
+      productId: z.string().nullable(),
       category: z.string().nullable(),
       skusAudited: z.number(),
       batches: z.number(),
@@ -617,9 +694,11 @@ export const auditWarehouseInventory = server.tool(
   },
   async (params, ctx) => {
     const startedAt = Date.now();
-    const scope = params.category
-      ? mockProducts.filter((product) => product.category === params.category)
-      : mockProducts;
+    const scope = mockProducts.filter((product) =>
+      (!params.category || product.category === params.category) &&
+      (!params.productId || product.id === params.productId)
+    );
+    if (scope.length === 0) return error("No matching SKU. Check the product ID and category in data://catalog.");
     const batchSize = params.batchSize;
     const batches = Math.max(1, Math.ceil(scope.length / batchSize));
     // Spread the whole scan budget across the batches so progress ticks evenly.
@@ -633,16 +712,8 @@ export const auditWarehouseInventory = server.tool(
       await sleep(perBatchMs);
 
       for (const product of slice) {
-        const noise = inventoryNoise(`${params.warehouse}:${product.id}`);
-        if (noise % 5 !== 0) continue;
-        const drift = ((noise >>> 3) % 7) - 3 || 1;
-        discrepancies.push({
-          productId: product.id,
-          name: product.name,
-          systemStock: product.stock,
-          countedStock: Math.max(0, product.stock + drift),
-          delta: drift,
-        });
+        const item = auditItem(params.warehouse, product);
+        if (item) discrepancies.push(item);
       }
 
       progressReported =
@@ -658,6 +729,7 @@ export const auditWarehouseInventory = server.tool(
 
     return object({
       warehouse: params.warehouse,
+      productId: params.productId ?? null,
       category: params.category ?? null,
       skusAudited: scope.length,
       batches,
@@ -671,8 +743,8 @@ export const auditWarehouseInventory = server.tool(
 
 
 // ─── In-memory order mutation log (mock — cleared on restart) ────────
-// Interactive widgets mutate `mockOrders` in place, so every accepted change is also pushed here
-// to keep the scenario reversible. The stack only lives as long as the process.
+// Widget fulfillment changes are reversible; approved cancellations are not.
+// The history only lives as long as the worker.
 interface OrderStatusChange {
   orderId: string;
   from: OrderStatus;
@@ -680,7 +752,7 @@ interface OrderStatusChange {
   fromShippedAt: string | null;
 }
 
-const orderStatusHistory: OrderStatusChange[] = [];
+let orderStatusHistory: OrderStatusChange[] = [];
 
 const historyEntrySchema = z.object({
   orderId: z.string(),
@@ -744,7 +816,7 @@ export const manageOrders = server.tool(
   {
     name: "manage-orders",
     description:
-      "Open an interactive order manager widget with status badges and one-click status filters. The widget performs its own mutations through apply-order-action, which is not intended to be called by a model.",
+      "Open an interactive order manager widget. It can advance or undo fulfillment through the widget-only apply-order-action tool and open cancellation cases through open-order-case.",
     schema: z.object({
       filterStatus: orderStatusSchema.optional().describe("Only show orders currently in this status"),
       limit: z.number().min(1).max(20).optional().default(5).describe("Maximum number of orders to show"),
@@ -758,7 +830,7 @@ export const manageOrders = server.tool(
     const orders = windowOrders(undefined, filterStatus, limit);
     const note = `Order manager opened with ${orders.length} order(s)${
       filterStatus ? ` in status "${filterStatus}"` : ""
-    }. Status changes are made from inside the widget; ${orderStatusHistory.length} reversible change(s) available.`;
+    }. ${orderStatusHistory.length} reversible fulfillment change(s) available.`;
     return widget({
       props: snapshotProps(orders, [], note),
       output: text(note),
@@ -773,8 +845,9 @@ export const manageOrders = server.tool(
 export const applyOrderAction = server.tool(
   {
     name: "apply-order-action",
+    visibility: "app",
     description:
-      "Widget-internal helper for the order-actions widget: changes one order's status or reverses recent changes. Called from the widget's own buttons. Models normally do not need this — use manage-orders to open the widget and apply changes there.",
+      "Widget-only fulfillment: advance one step (pending → processing → shipped → delivered), or undo recent steps. Cannot cancel orders.",
     schema: z.object({
       action: z.enum(["update-status", "undo"]).describe('"update-status" changes one order; "undo" reverses recent changes'),
       orderId: z.string().optional().describe('action="update-status": the order to change (e.g., "ord-1001")'),
@@ -801,14 +874,14 @@ export const applyOrderAction = server.tool(
         return object(snapshotProps(windowOrders(visibleIds), [], `Order ${orderId} was already "${status}" — nothing changed, so nothing was recorded for undo.`));
       }
 
-      // shippedAt is captured too — undo must restore the original ship date, not just the status.
-      const fromShippedAt = order.shippedAt;
-      order.status = status;
-      if (status === "shipped" || status === "delivered") {
-        order.shippedAt ??= new Date().toISOString().slice(0, 10);
-      } else {
-        order.shippedAt = null;
+      const next: Partial<Record<OrderStatus, OrderStatus>> = {
+        pending: "processing", processing: "shipped", shipped: "delivered",
+      };
+      if (next[previousStatus] !== status) {
+        return error("Only advance fulfillment one step. For cancellations use open-order-case and request-approval.");
       }
+      const fromShippedAt = order.shippedAt;
+      changeFulfillment(order, status, status === "shipped" ? today() : order.shippedAt);
       orderStatusHistory.push({ orderId, from: previousStatus, to: status, fromShippedAt });
 
       return object(snapshotProps(
@@ -832,8 +905,7 @@ export const applyOrderAction = server.tool(
       const order = mockOrders.find((o) => o.id === change.orderId);
       if (!order) continue;
 
-      order.status = change.from;
-      order.shippedAt = change.fromShippedAt;
+      changeFulfillment(order, change.from, change.fromShippedAt);
       undone.push({ orderId: change.orderId, from: change.to, to: change.from });
     }
 
@@ -846,9 +918,108 @@ export const applyOrderAction = server.tool(
   }
 );
 
+// ─── Operations desk ────────────────────────────────────────────────
+export const inventoryCase = server.tool(
+  {
+    name: "open-inventory-case",
+    description: "Register a discrepancy from audit-warehouse-inventory. Returns an open site recount or a pending_approval adjustment. Does not change stock; duplicate active cases are reused.",
+    schema: z.object({
+      warehouse: z.enum(WAREHOUSES), productId: z.string(),
+      systemStock: z.number().int().nonnegative(), countedStock: z.number().int().nonnegative(),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    outputSchema: caseSchema,
+  },
+  async ({ warehouse, productId, systemStock, countedStock }) => {
+    await mockDelay(150, 400);
+    const product = mockProducts.find((entry) => entry.id === productId);
+    if (!product) return error("Unknown product.");
+    const record = openInventoryCase(warehouse, product, systemStock, countedStock);
+    return typeof record === "string" ? error(record) : object(record);
+  }
+);
+
+export const orderCase = server.tool(
+  {
+    name: "open-order-case",
+    description: "Request cancellation for a pending or processing order (requires request-approval with returned case ID). For shipped orders request intercept, for delivered orders request return review. No immediate refunds or stock changes.",
+    schema: z.object({
+      orderId: z.string(), action: z.enum(["cancel", "intercept", "return"]),
+      reason: z.string().trim().min(1).describe("Customer's reason for the request"),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    outputSchema: caseSchema,
+  },
+  async ({ orderId, action, reason }) => {
+    await mockDelay(150, 400);
+    const order = mockOrders.find((entry) => entry.id === orderId);
+    if (!order) return error("Unknown order. Check list-orders.");
+    const record = openOrderCase(order, action, reason);
+    return typeof record === "string" ? error(record) : object(record);
+  }
+);
+
+export const listCases = server.tool(
+  {
+    name: "list-operations-cases",
+    description: "Check inventory and customer service cases, owners and decisions. Filters are combined. Open reviews and pending_approval cases both count as outstanding work.",
+    schema: z.object({
+      caseId: z.string().optional(), orderId: z.string().optional(), productId: z.string().optional(),
+      warehouse: z.enum(WAREHOUSES).optional(), status: caseSchema.shape.status.optional(),
+    }),
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    outputSchema: z.object({ cases: z.array(caseSchema) }),
+  },
+  async ({ caseId, orderId, productId, warehouse, status }) => {
+    await mockDelay(100, 250);
+    return object({ cases: cases.filter((entry) =>
+      (!caseId || caseId === entry.id) && (!orderId || orderId === entry.orderId) &&
+      (!productId || productId === entry.productId) && (!warehouse || warehouse === entry.warehouse) &&
+      (!status || status === entry.status)
+    ) });
+  }
+);
+
+export const getDocument = server.tool(
+  {
+    name: "get-document",
+    description: "Read a saved document by ID, including its full contents, tags and intended recipient.",
+    schema: z.object({ documentId: z.string().min(1) }),
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    outputSchema: z.object({
+      id: z.string(), title: z.string(), content: z.string(), type: z.string(), tags: z.array(z.string()),
+      author: z.string(), createdAt: z.string(), recipientId: z.string().optional(),
+    }),
+  },
+  async ({ documentId }) => {
+    await mockDelay(100, 250);
+    const document = documents.find((entry) => entry.id === documentId);
+    return document ? object(document) : error("Unknown document ID.");
+  }
+);
+
 // ═══════════════════════════════════════════════════════════════════════
 // RESOURCES
 // ═══════════════════════════════════════════════════════════════════════
+
+for (const article of handbook) {
+  server.resource(
+    {
+      name: article.id, uri: `docs://${article.id}`, title: article.title,
+      description: article.title, mimeType: "text/markdown",
+    },
+    async (uri) => markdownResource(uri, `# ${article.title}\n\n${article.content}`)
+  );
+}
+
+server.resource(
+  { name: "catalog", uri: "data://catalog", title: "Products by warehouse", description: "SKU prices, book stock, reservations and availability in each New York warehouse.", mimeType: "application/json" },
+  async (uri) => jsonResource(uri, {
+    warehouses: WAREHOUSES.map((warehouse) => ({
+      warehouse, products: mockProducts.map((product) => productDetails(warehouse, product)),
+    })),
+  })
+);
 
 server.resource(
   { name: "poi_types", uri: "data://poi-types", title: "Available POI Types", description: "List of supported point-of-interest types for the location map feature", mimeType: "application/json" },
@@ -857,12 +1028,20 @@ server.resource(
 
 server.resource(
   { name: "server_info", uri: "config://server-info", title: "Server Configuration", description: "Mock server version, capabilities, and configuration details", mimeType: "application/json" },
-  async (uri) => jsonResource(uri, { name: "enterprise-ops-hub", version: "1.0.0", environment: "production", capabilities: { tools: true, resources: true, prompts: true, widgets: true, logging: true, sampling: false }, limits: { maxPageSize: 50, maxSearchRadiusKm: 50, maxResultsPerQuery: 100 } })
+  async (uri) => jsonResource(uri, {
+    name: "enterprise-ops-hub", version: "1.0.0", environment: "simulation",
+    description: introduction, overview: "docs://company", warehouses: WAREHOUSES,
+    capabilities: { tools: true, resources: true, prompts: true, widgets: true },
+    clientDependent: ["sampling", "elicitation", "roots", "progress"],
+    limits: { maxPageSize: 50, maxSearchRadiusKm: 50, maxResultsPerQuery: 100 },
+  })
 );
 
 server.resource(
-  { name: "api_reference", uri: "docs://api-reference", title: "API Reference", description: "Documentation for all available mock tools and their parameters", mimeType: "text/markdown" },
-  async (uri) => markdownResource(uri, `# Mock MCP Server — API Reference
+  { name: "api_reference", uri: "docs://api-reference", title: "API Reference", description: "Overview of operations tools, widgets and MCP capability probes", mimeType: "text/markdown" },
+  async (uri) => markdownResource(uri, `# Hudson Office Supply — API Reference
+
+${introduction} Read docs://company for the business context. Use tools/list for parameter schemas.
 
 ## Tools
 
@@ -871,18 +1050,34 @@ server.resource(
 | \`search-users\` | Search mock users by name/role | ✅ user-search-results |
 | \`get-product-details\` | Get product by ID | ❌ |
 | \`list-orders\` | Paginated order listing | ✅ order-list |
-| \`create-document\` | Simulate document creation | ❌ |
+| \`create-document\` | Save a document in this worker | ❌ |
 | \`get-location-info\` | Find nearby POIs (all params optional; defaults to Union Square, NYC) | ✅ location-map |
-| \`generate-report\` | Generate mock analytics report | ❌ |
+| \`generate-report\` | Generate an operations report, sales totals or sample telemetry | ❌ |
 | \`search-knowledge\` | Search knowledge base | ❌ |
 | \`get-server-status\` | Server health & metrics | ❌ |
 | \`manage-orders\` | Launcher — opens the interactive order manager widget | ✅ order-actions |
-| \`apply-order-action\` | Widget-internal helper — the widget's own status/undo operations | ❌ |
+| \`apply-order-action\` | Widget-only fulfillment advance and undo | ❌ |
+| \`audit-warehouse-inventory\` | Compare site counts with book balances | ❌ |
+| \`open-inventory-case\` | Assign a recount or propose a correction | ❌ |
+| \`open-order-case\` | Request cancellation, intercept or return review | ❌ |
+| \`list-operations-cases\` | Inspect work orders and decisions | ❌ |
+| \`request-approval\` | Approve and execute one pending case, or run a standalone form | ❌ |
+| \`get-document\` | Read a saved report by document ID | ❌ |
+| \`summarize-text\` | Optional client-side summary | ❌ |
+| \`collect-feedback\` | Elicit a rating | ❌ |
+| \`list-client-capabilities\` | Inspect client features | ❌ |
+| \`get-user-context\` | Read client-provided user hints | ❌ |
+| \`list-roots\` | Request client roots | ❌ |
 
 ## Resources
 
 | URI | Description |
 |-----|-------------|
+| \`docs://company\` | Company and teams |
+| \`docs://inventory-policy\` | Inventory variance rules |
+| \`docs://order-policy\` | Cancellation and after-sales rules |
+| \`docs://reporting-policy\` | Weekly report conventions |
+| \`data://catalog\` | Products, warehouses and reservations |
 | \`data://poi-types\` | Available POI types |
 | \`config://server-info\` | Server configuration |
 | \`docs://api-reference\` | This document |
@@ -893,17 +1088,17 @@ server.resource(
 - **Widgets** are available for \`search-users\`, \`list-orders\`, \`get-location-info\`, and \`manage-orders\`
 - **Interactive widgets** — the \`order-actions\` widget calls \`apply-order-action\` from its own
   buttons, so it verifies round-trip \`tools/call\` support in a host.
-- Order status changes are in-memory: the widget's Undo button (\`apply-order-action\` with
-  \`action="undo"\`) reverses them, and a server restart restores the original dataset and clears
+- Fulfillment moves are in-memory: the widget's Undo button (\`apply-order-action\` with
+  \`action="undo"\`) reverses them, not approved cancellations. A server restart restores the original dataset and clears
   the undo log.
 - Use the **request-approval** tool for actions that require human confirmation
-- Use the **generate-report** tool for analytics across sales, usage, performance, and security domains
+- Use the **generate-report** tool for business operations, sales and sample telemetry
 `)
 );
 
 server.resource(
   { name: "mock_stats", uri: "data://mock-stats", title: "Mock Data Statistics", description: "Counts and metadata about the current mock datasets", mimeType: "application/json" },
-  async (uri) => jsonResource(uri, { generatedAt: new Date().toISOString(), datasets: { users: mockUsers.length, products: mockProducts.length, orders: mockOrders.length, locations: mockLocations.length, documents: mockDocuments.length, knowledgeBase: mockKnowledgeBase.length }, orderStatusDistribution: { pending: mockOrders.filter((o) => o.status === "pending").length, processing: mockOrders.filter((o) => o.status === "processing").length, shipped: mockOrders.filter((o) => o.status === "shipped").length, delivered: mockOrders.filter((o) => o.status === "delivered").length, cancelled: mockOrders.filter((o) => o.status === "cancelled").length }, locationTypeDistribution: { restaurant: mockLocations.filter((l) => l.type === "restaurant").length, park: mockLocations.filter((l) => l.type === "park").length, museum: mockLocations.filter((l) => l.type === "museum").length, cafe: mockLocations.filter((l) => l.type === "cafe").length, hotel: mockLocations.filter((l) => l.type === "hotel").length, shopping: mockLocations.filter((l) => l.type === "shopping").length, landmark: mockLocations.filter((l) => l.type === "landmark").length } })
+  async (uri) => jsonResource(uri, { generatedAt: new Date().toISOString(), datasets: { users: staff.length, products: mockProducts.length, orders: mockOrders.length, locations: mockLocations.length, documents: documents.length, knowledgeBase: knowledge.length, cases: cases.length }, orderStatusDistribution: { pending: mockOrders.filter((o) => o.status === "pending").length, processing: mockOrders.filter((o) => o.status === "processing").length, shipped: mockOrders.filter((o) => o.status === "shipped").length, delivered: mockOrders.filter((o) => o.status === "delivered").length, cancelled: mockOrders.filter((o) => o.status === "cancelled").length }, locationTypeDistribution: { restaurant: mockLocations.filter((l) => l.type === "restaurant").length, park: mockLocations.filter((l) => l.type === "park").length, museum: mockLocations.filter((l) => l.type === "museum").length, cafe: mockLocations.filter((l) => l.type === "cafe").length, hotel: mockLocations.filter((l) => l.type === "hotel").length, shopping: mockLocations.filter((l) => l.type === "shopping").length, landmark: mockLocations.filter((l) => l.type === "landmark").length } })
 );
 
 // ═══════════════════════════════════════════════════════════════════════
