@@ -1,0 +1,10 @@
+[project]
+name = "deepagents-fixture"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "deepagents==0.7.55",
+    "langchain-core>=1.9.6,<2",
+    "langgraph-api==0.20.6",
+    "langgraph-cli[inmem]==0.5.2",
+]

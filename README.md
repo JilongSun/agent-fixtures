@@ -27,6 +27,8 @@ mock_mcp/
 
 ## Quick Start
 
+To test an agent host without an MCP worker, see the [standalone Deep Agents fixture](./packages/deepagents/README.md).
+
 To build all packages with both production inspectors and manage the console
 (Node.js >= 22.22.2 is required for v2):
 

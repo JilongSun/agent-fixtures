@@ -1,0 +1,6 @@
+{
+  "dependencies": ["."],
+  "graphs": { "fixture": "./agent.py:agent" },
+  "env": { "LANGSMITH_TRACING": "false" },
+  "http": { "disable_mcp": true, "disable_a2a": true }
+}

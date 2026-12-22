@@ -27,6 +27,8 @@ mock_mcp/
 
 ## 快速开始
 
+要独立测试 Agent 宿主（无需 MCP worker），参见 [Deep Agents 夹具](./packages/deepagents/README.md)。
+
 构建所有包及两个生产调试台，并管理控制台（v2 需要 Node.js >= 22.22.2）：
 
 ```bash
