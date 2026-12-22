@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Worker supervisor: registry, lifecycle and readiness probing for mock-mcp workers",
+  "description": "Worker registry, lifecycle and readiness probing for Agent Fixtures",
   "license": "MIT",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

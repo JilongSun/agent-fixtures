@@ -59,7 +59,7 @@ interface Options {
 }
 
 const USAGE = `
-mock-mcp worker console
+Agent Fixtures Console
 
 Usage:
   tsx cli.ts <run|start|stop|status> [options]

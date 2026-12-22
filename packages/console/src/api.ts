@@ -64,6 +64,7 @@ function toDto(view: WorkerView): WorkerDto {
     name: view.name,
     runtime: view.runtime,
     runtimeLabel: view.runtimeLabel,
+    runtimeKind: view.runtimeKind,
     port: view.port,
     host: view.host,
     urls: view.urls,
@@ -122,7 +123,7 @@ function runtimesPayload(): RuntimeDto[] {
 
 function metaPayload(ctx: ApiContext): MetaDto {
   return {
-    name: "mock-mcp worker console",
+    name: "Agent Fixtures Console",
     version: ctx.version,
     host: ctx.host,
     port: ctx.consolePort,
@@ -225,8 +226,8 @@ async function inspectorPayload(id: string, req: IncomingMessage): Promise<Inspe
     return { workerId: id, available: false, url: null, mcpUrl: null, reason: "not-running" };
   }
 
-  const runtime = getRuntime(view.runtime);
-  if (!runtime || !(await probeInspector(view.port, runtime.inspector.path))) {
+  const inspector = getRuntime(view.runtime)?.inspector;
+  if (!inspector || !(await probeInspector(view.port, inspector.path))) {
     return { workerId: id, available: false, url: null, mcpUrl: null, reason: "not-built" };
   }
 
@@ -247,7 +248,7 @@ async function inspectorPayload(id: string, req: IncomingMessage): Promise<Inspe
 
   const targetHost = consoleIsLocal ? LOOPBACK_HOST : viewHost;
   const mcpUrl = `http://${targetHost}:${view.port}/mcp`;
-  const url = `http://${targetHost}:${view.port}${runtime.inspector.path}?${runtime.inspector.serverParam}=${encodeURIComponent(mcpUrl)}`;
+  const url = `http://${targetHost}:${view.port}${inspector.path}?${inspector.serverParam}=${encodeURIComponent(mcpUrl)}`;
 
   return { workerId: id, available: true, url, mcpUrl, reason: null };
 }

@@ -65,7 +65,7 @@ export async function runWorkerCli(runtimeId: string): Promise<void> {
         ].join("\n");
 
   const USAGE = `
-  mock-mcp process manager
+  Agent Fixtures worker manager
 
   Usage:
     tsx cli.ts <run|start|stop|status> [options]

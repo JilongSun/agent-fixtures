@@ -25,11 +25,12 @@ export interface WorkerDto {
   name: string;
   runtime: string;
   runtimeLabel: string;
+  runtimeKind: "mcp" | "agent";
   port: number;
   /** Bind address: `127.0.0.1` or `0.0.0.0`. */
   host: string;
-  /** Client-facing MCP URLs; LAN entries come first for a wildcard bind. */
-  urls: AccessUrlDto[];
+  /** Client-facing endpoints; LAN entries come first for a wildcard bind. */
+  urls: (AccessUrlDto & { kind?: "langgraph" | "a2a-card" | "a2a-rpc" })[];
   /** Whether this runtime's build includes the MCP inspector. */
   inspectorBuilt: boolean;
   pid: number | null;

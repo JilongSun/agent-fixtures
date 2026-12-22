@@ -1,0 +1,9 @@
+{
+  "dependencies": ["."],
+  "graphs": { "fixture": "./agent.py:agent" },
+  "env": {
+    "LANGSMITH_TRACING": "false",
+    "DEFAULT_A2A_ASSISTANT_ID": "aeaffa8d-09a2-5198-81c2-8e363caf5f0a"
+  },
+  "http": { "disable_mcp": true, "disable_a2a": false }
+}

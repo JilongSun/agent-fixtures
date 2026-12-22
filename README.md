@@ -1,23 +1,25 @@
-# Mock MCP Server
+# Agent Fixtures
 
 English | [简体中文](./README_zh.md)
 
-A mock [Model Context Protocol](https://modelcontextprotocol.io) server for testing independent hosts that implement the MCP Apps SEP-1865 protocol. It provides a realistic enterprise operations dataset with tools, resources, prompts, and interactive widgets — no real APIs or databases required.
+Local test fixtures for developers building agent hosts and clients. The two fixture types run independently and can be managed from one [worker console](./docs/worker-console.md).
 
-Detailed tool reference, capability descriptions, and client configuration guides are in [`docs/`](./docs/).
+- **Agent connectivity:** A deterministic [Deep Agents fixture](./packages/deepagents/README.md) on the native LangGraph Agent Server, with optional A2A. Test single-turn and multi-turn conversations without a model provider or a LangSmith key.
+- **MCP integration:** Two mock [MCP](https://modelcontextprotocol.io) runtimes with tools, resources, prompts, and interactive MCP Apps. The v2 runtime also exposes Skills and stateful Hudson Office Supply workflows. See the [MCP capabilities](./docs/server-capabilities.md).
 
 ---
 
 ## Project Structure
 
 ```
-mock_mcp/
+agent-fixtures/
 ├── packages/
 │   ├── shared/        # @mock-mcp/shared     — mock data & utilities
 │   ├── supervisor/    # @mock-mcp/supervisor — worker registry & lifecycle
 │   ├── console/       # @mock-mcp/console    — multi-worker web console
 │   ├── v1/            # @mock-mcp/v1         — mcp-use@1.34.8 server
-│   └── v2/            # @mock-mcp/v2         — mcp-use@2.14.0 server
+│   ├── v2/            # @mock-mcp/v2         — mcp-use@2.14.0 server
+│   └── deepagents/    # Python / uv          — native LangGraph Agent Server
 ├── public/            # Static assets
 ├── docs/              # Tool reference, capability docs & ADRs
 └── README.md
@@ -27,20 +29,25 @@ mock_mcp/
 
 ## Quick Start
 
-To build all packages with both production inspectors and manage the console
-(Node.js >= 22.22.2 is required for v2):
+### Start the console
+
+To build the console and both MCP inspectors (Node.js >= 22.22.2 for MCP v2):
 
 ```bash
 pnpm install
-make build        # or just make
+make build        # builds the console and MCP inspectors
 make start        # start the console in the background
 make stop         # stop the console; workers keep running
 ```
 
-Open [http://127.0.0.1:8790](http://127.0.0.1:8790) and create workers in the
-console. Building does not restart workers that are already running.
+Open [http://127.0.0.1:8790](http://127.0.0.1:8790) and create workers in the console.
+To create a **Deep Agents** worker, first run
+`uv sync --managed-python --locked` in [`packages/deepagents`](./packages/deepagents/).
+Choose **Expose A2A** only if the host needs A2A, then copy the connection URLs
+from the worker details. For an agent-only setup without the console or Node.js,
+see the [standalone launch commands](./packages/deepagents/README.md#standalone).
 
-For development:
+### Run MCP workers directly
 
 ```bash
 pnpm install
@@ -305,7 +312,7 @@ For v1, widgets (`ui://widget/*`) are HTTP-only. Its other capabilities are avai
     "enterprise-ops-hub": {
       "command": "npx",
       "args": ["tsx", "packages/v1/src/stdio.ts"],
-      "cwd": "/path/to/mock_mcp"
+      "cwd": "/path/to/agent-fixtures"
     }
   }
 }

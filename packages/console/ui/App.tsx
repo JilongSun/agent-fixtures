@@ -144,7 +144,7 @@ export default function App() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-3.5">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-accent-line bg-accent-soft text-[13px] font-semibold text-accent">
-              MW
+              AF
             </span>
             <div>
               <h1 className="text-[15px] font-semibold text-ink">{t("app.title")}</h1>

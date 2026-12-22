@@ -13,6 +13,8 @@ import {
   type AccessUrl,
 } from "./network.js";
 import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import { agentEndpoints, agentInstanceConfig, probeAgentReady } from "./deepagents.js";
 import {
   hasAncestor,
   isAlive,
@@ -43,6 +45,7 @@ import {
   listRuntimes,
   requiresSecret,
   resolveCapabilities,
+  resolveRuntimeCommand,
   type ResolvedRuntime,
 } from "./runtimes.js";
 import type {
@@ -84,7 +87,7 @@ export interface StartWorkerOptions {
   /** Bind address; defaults to loopback. */
   host?: string;
   name?: string;
-  /** Enabled capability ids; empty keeps the runtime defaults. */
+  /** Enabled capability ids; omit to use the runtime defaults. */
   capabilities?: string[];
   protocol?: WorkerProtocol | null;
   groupId?: string;
@@ -127,6 +130,22 @@ function requireRuntime(id: string): ResolvedRuntime {
   return runtime;
 }
 
+function requireStartRuntime(id: string): ResolvedRuntime {
+  const runtime = requireRuntime(id);
+  if (runtime.kind === "agent") {
+    try {
+      fs.accessSync(resolveRuntimeCommand(runtime).cmd, fs.constants.X_OK);
+    } catch {
+      throw new SupervisorError(
+        "AGENT_NOT_INSTALLED",
+        "Set up Deep Agents first: run uv sync --managed-python --locked in packages/deepagents.",
+        409,
+      );
+    }
+  }
+  return runtime;
+}
+
 function assertPort(port: number): void {
   if (!Number.isInteger(port) || port < MIN_PORT || port > MAX_PORT) {
     throw new SupervisorError(
@@ -153,11 +172,15 @@ function requireHost(raw: string | undefined): string {
 }
 
 export async function startWorker(options: StartWorkerOptions): Promise<WorkerRecord> {
-  const runtime = requireRuntime(options.runtime);
+  const runtime = requireStartRuntime(options.runtime);
   assertPort(options.port);
   const host = requireHost(options.host);
   const capabilities = resolveRequestedCapabilities(runtime, options.capabilities);
 
+  // Fail fast instead of spawning a process that can never bind: the readiness
+  // wait would otherwise burn its whole budget (~45s) before reporting the same
+  // thing. Nothing is killed here — a new worker never owns an occupied port.
+  const portBusy = await isPortOpen(options.port);
   const existing = getWorker(workerIdFor(options.port));
   if (existing) {
     throw new SupervisorError(
@@ -166,11 +189,7 @@ export async function startWorker(options: StartWorkerOptions): Promise<WorkerRe
       409,
     );
   }
-
-  // Fail fast instead of spawning a process that can never bind: the readiness
-  // wait would otherwise burn its whole budget (~45s) before reporting the same
-  // thing. Nothing is killed here — a new worker never owns an occupied port.
-  if (await isPortOpen(options.port)) {
+  if (portBusy) {
     throw new SupervisorError(
       "PORT_BUSY",
       `port ${options.port} is already in use — stop whatever holds it, or pick another port`,
@@ -198,13 +217,7 @@ export async function startWorker(options: StartWorkerOptions): Promise<WorkerRe
     protocol: options.protocol ?? null,
   };
 
-  record.pid = spawnDetachedWorker(runtime, {
-    port: record.port,
-    host: record.host,
-    logFile: record.logFile,
-    capabilities: record.capabilities,
-    authToken: record.authToken,
-  });
+  record.pid = spawnDetachedWorker(runtime, record);
   invalidatePortOwnership(record.port);
   return upsertWorker(record);
 }
@@ -217,12 +230,16 @@ export interface WorkerStopReport extends TerminateResult {
 
 /**
  * True when the process on `pid` still looks like the worker we recorded:
- * either the `mcp-use` wrapper itself, or a process running from the worker's
- * package directory (the wrapper's child, which is what binds the port).
+ * MCP workers use their package or wrapper identity; agent workers use the
+ * executable and the exact instance's config path.
  */
-function isOurProcess(pid: number, runtime: ResolvedRuntime | undefined): boolean {
+function isOurProcess(pid: number, record: WorkerRecord, runtime: ResolvedRuntime | undefined): boolean {
   const command = pidCommand(pid);
   if (command === null) return false;
+  if (runtime?.kind === "agent") {
+    const config = agentInstanceConfig(record.port, record.createdAt);
+    return command.includes(resolveRuntimeCommand(runtime).cmd) && command.endsWith(`--config ${config}`);
+  }
   if (command.includes("mcp-use")) return true;
   if (runtime === undefined) return false;
 
@@ -254,7 +271,7 @@ export function inspectPortOwnership(record: WorkerRecord): PortOwnership {
   // case `hasAncestor` would trivially match). Require the listener to still
   // look like this worker before calling the port ours.
   const owned = owners.some(
-    (pid) => isOurProcess(pid, runtime) && hasAncestor(pid, record.pid as number),
+    (pid) => isOurProcess(pid, record, runtime) && hasAncestor(pid, record.pid as number),
   );
   return { owners, owned };
 }
@@ -322,7 +339,7 @@ async function releasePort(record: WorkerRecord): Promise<boolean> {
   const runtime = getRuntime(record.runtime);
   const ownership = inspectPortOwnership(record);
   const candidates = (ownership.owners.length > 0 ? ownership.owners : []).filter(
-    (pid) => ownership.owned || isOurProcess(pid, runtime),
+    (pid) => ownership.owned || isOurProcess(pid, record, runtime),
   );
   if (candidates.length === 0) return false;
 
@@ -330,7 +347,7 @@ async function releasePort(record: WorkerRecord): Promise<boolean> {
   // mention mcp-use — so pass the fuller check that also accepts the worker's
   // package path / working directory.
   await terminatePids(candidates, {
-    verify: (pid) => isOurProcess(pid, runtime),
+    verify: (pid) => isOurProcess(pid, record, runtime),
   });
   return !(await isPortOpen(record.port));
 }
@@ -341,7 +358,10 @@ export async function stopWorker(id: string): Promise<WorkerStopReport> {
     throw new SupervisorError("NOT_FOUND", `no worker with id "${id}"`, 404);
   }
 
-  const result = await terminatePids(record.pid === null ? [] : [record.pid]);
+  const runtime = getRuntime(record.runtime);
+  const result = await terminatePids(record.pid === null ? [] : [record.pid], {
+    verify: runtime?.kind === "agent" ? (pid) => isOurProcess(pid, record, runtime) : undefined,
+  });
   const portReleased = await releasePort(record);
 
   patchWorker(id, {
@@ -378,7 +398,7 @@ export async function restartWorker(id: string): Promise<WorkerRecord> {
     throw new SupervisorError("NOT_FOUND", `no worker with id "${id}"`, 404);
   }
 
-  const runtime = requireRuntime(record.runtime);
+  const runtime = requireStartRuntime(record.runtime);
   const stopped = await stopWorker(id);
   if (!stopped.portReleased) {
     throw new SupervisorError(
@@ -391,13 +411,7 @@ export async function restartWorker(id: string): Promise<WorkerRecord> {
   // A record written before the token existed must not restart unauthenticated.
   const authToken = authTokenFor(runtime, record.capabilities, record.authToken);
   const now = new Date().toISOString();
-  const pid = spawnDetachedWorker(runtime, {
-    port: record.port,
-    host: record.host,
-    logFile: record.logFile,
-    capabilities: record.capabilities,
-    authToken,
-  });
+  const pid = spawnDetachedWorker(runtime, { ...record, authToken });
   invalidatePortOwnership(record.port);
 
   return (
@@ -418,12 +432,12 @@ export async function startRecordedWorker(id: string): Promise<WorkerRecord> {
     throw new SupervisorError("NOT_FOUND", `no worker with id "${id}"`, 404);
   }
 
-  const runtime = requireRuntime(record.runtime);
+  const runtime = requireStartRuntime(record.runtime);
 
   // A live PID is only "already running" when it still looks like this worker.
   // After a crash the OS may have reassigned the number to something else, and
   // treating that as running would block the start forever.
-  if (record.pid !== null && isAlive(record.pid) && isOurProcess(record.pid, runtime)) {
+  if (record.pid !== null && isAlive(record.pid) && isOurProcess(record.pid, record, runtime)) {
     throw new SupervisorError(
       "ALREADY_RUNNING",
       `worker "${id}" is already running (PID ${record.pid})`,
@@ -442,13 +456,7 @@ export async function startRecordedWorker(id: string): Promise<WorkerRecord> {
 
   const authToken = authTokenFor(runtime, record.capabilities, record.authToken);
   const now = new Date().toISOString();
-  const pid = spawnDetachedWorker(runtime, {
-    port: record.port,
-    host: record.host,
-    logFile: record.logFile,
-    capabilities: record.capabilities,
-    authToken,
-  });
+  const pid = spawnDetachedWorker(runtime, { ...record, authToken });
   invalidatePortOwnership(record.port);
 
   return (
@@ -472,10 +480,12 @@ export function waitForWorker(id: string, timeoutMs: number): Promise<ReadyResul
     pid: record.pid,
     timeoutMs,
     host: record.host,
+    ready: getRuntime(record.runtime)?.kind === "agent" ? () => probeAgentReady(record.port) : undefined,
   });
 }
 
 export async function inspectWorker(record: WorkerRecord): Promise<WorkerView> {
+  const runtime = getRuntime(record.runtime);
   const pidAlive = isAlive(record.pid);
   // "Is anything listening?" is one connect — cheap, so always fresh.
   // "Is it *ours*?" needs lsof, so that part is cached (see cachedPortOwnership).
@@ -492,8 +502,9 @@ export async function inspectWorker(record: WorkerRecord): Promise<WorkerView> {
   const alive =
     pidAlive &&
     (ownership.owned ||
-      isOurProcess(record.pid as number, getRuntime(record.runtime)));
+      isOurProcess(record.pid as number, record, runtime));
   const listening = ownership.owned;
+  const ready = listening && (runtime?.kind !== "agent" || await probeAgentReady(record.port));
   const portTakenByOther = anythingListening && !ownership.owned;
   const startedAt = record.startedAt ?? record.createdAt;
   const age = Date.now() - new Date(startedAt).getTime();
@@ -503,7 +514,7 @@ export async function inspectWorker(record: WorkerRecord): Promise<WorkerView> {
     status = alive ? "stopping" : "stopped";
   } else if (!alive) {
     status = "exited";
-  } else if (listening) {
+  } else if (ready) {
     status = "running";
   } else {
     status = age < STARTING_GRACE_MS ? "starting" : "unresponsive";
@@ -511,12 +522,15 @@ export async function inspectWorker(record: WorkerRecord): Promise<WorkerView> {
 
   return {
     ...record,
-    runtimeLabel: getRuntime(record.runtime)?.label ?? record.runtime,
+    runtimeLabel: runtime?.label ?? record.runtime,
+    runtimeKind: runtime?.kind ?? "mcp",
     status,
     alive,
     listening,
     portTakenByOther,
-    urls: accessUrls(record.host, record.port, "/mcp"),
+    urls: runtime?.kind === "agent"
+      ? agentEndpoints(runtime, record.host, record.port, record.capabilities.includes("a2a"))
+      : accessUrls(record.host, record.port, "/mcp"),
     inspectorBuilt: isInspectorBuilt(record.runtime),
     uptimeMs: alive ? Date.now() - new Date(startedAt).getTime() : null,
   };

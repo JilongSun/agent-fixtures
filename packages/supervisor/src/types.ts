@@ -53,15 +53,21 @@ export interface RegistryState {
   workers: WorkerRecord[];
 }
 
+export interface WorkerEndpoint extends AccessUrl {
+  /** Omitted for the existing MCP URLs. */
+  kind?: "langgraph" | "a2a-card" | "a2a-rpc";
+}
+
 export interface WorkerView extends WorkerRecord {
   runtimeLabel: string;
+  runtimeKind: "mcp" | "agent";
   status: WorkerStatus;
   alive: boolean;
   listening: boolean;
   /** True when something else holds the port, so the worker cannot bind it. */
   portTakenByOther: boolean;
   /** Client-facing URLs; LAN entries come first for a wildcard bind. */
-  urls: AccessUrl[];
+  urls: WorkerEndpoint[];
   /** Whether this runtime's build includes the MCP inspector. */
   inspectorBuilt: boolean;
   /** Milliseconds since the last spawn; `null` when not alive. */
