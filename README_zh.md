@@ -31,17 +31,18 @@ agent-fixtures/
 
 ### 启动控制台
 
-构建控制台和两套 MCP 调试台（MCP v2 需要 Node.js >= 22.22.2）：
+构建控制台、两套 MCP 调试台和 Deep Agents 的 Python 环境（MCP v2 需要 Node.js >= 22.22.2，
+Deep Agents 需要 [uv](https://docs.astral.sh/uv/)）：
 
 ```bash
 pnpm install
-make build        # 构建控制台和 MCP 调试台
+make build        # 构建控制台、MCP 调试台和 Deep Agents
 make start        # 在后台启动控制台
 make stop         # 停止控制台；worker 继续运行
 ```
 
 打开 [http://127.0.0.1:8790](http://127.0.0.1:8790)，在控制台中创建 worker。
-创建 **Deep Agents** 实例前，先在 [`packages/deepagents`](./packages/deepagents/) 运行
+创建 **Deep Agents** 实例前，`make build` 已在 [`packages/deepagents`](./packages/deepagents/) 运行
 `uv sync --managed-python --locked`。需要 A2A 时勾选「暴露 A2A」，再从实例详情复制连接地址。
 如果要使用真实模型而不是回声夹具，勾选「真实模型（OpenAI 兼容）」并填写 Base URL、Model 和 API Key。
 如果只需要测试 Agent 连通，不想启动控制台或安装 Node.js，可使用 [独立启动命令](./packages/deepagents/README.md#standalone)。

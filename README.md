@@ -31,17 +31,18 @@ agent-fixtures/
 
 ### Start the console
 
-To build the console and both MCP inspectors (Node.js >= 22.22.2 for MCP v2):
+To build the console, both MCP inspectors, and the Deep Agents Python environment
+(Node.js >= 22.22.2 for MCP v2, [uv](https://docs.astral.sh/uv/) for Deep Agents):
 
 ```bash
 pnpm install
-make build        # builds the console and MCP inspectors
+make build        # builds the console, MCP inspectors, and Deep Agents
 make start        # start the console in the background
 make stop         # stop the console; workers keep running
 ```
 
 Open [http://127.0.0.1:8790](http://127.0.0.1:8790) and create workers in the console.
-To create a **Deep Agents** worker, first run
+To create a **Deep Agents** worker, `make build` already ran
 `uv sync --managed-python --locked` in [`packages/deepagents`](./packages/deepagents/).
 Choose **Expose A2A** only if the host needs A2A, then copy the connection URLs
 from the worker details. Enable **Real model (OpenAI-compatible)** and enter the

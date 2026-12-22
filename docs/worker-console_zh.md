@@ -16,8 +16,9 @@ pnpm build:console   # 仅构建 UI
 
 ## Deep Agents 实例
 
-在 [`packages/deepagents`](../packages/deepagents/) 运行 `uv sync --managed-python --locked`，
-然后在控制台新增 worker 时选择 **Deep Agents**。创建时勾选「暴露 A2A」，才会开放原生的
+在仓库根目录运行 `make build`（或进入 [`packages/deepagents`](../packages/deepagents/) 运行
+`uv sync --managed-python --locked`），然后在控制台新增 worker 时选择 **Deep Agents**。
+创建时勾选「暴露 A2A」，才会开放原生的
 Agent Card 和 JSON-RPC 端点。在详情中可复制 LangGraph API 地址，以及启用后的两个 A2A 地址。
 它不会启动或依赖 MCP worker。参见 [夹具使用说明](../packages/deepagents/README.md)。
 

@@ -24,7 +24,8 @@
     "console:dev": "pnpm --filter @mock-mcp/console run dev",
     "console:stop": "pnpm --filter @mock-mcp/console run stop",
     "console:status": "pnpm --filter @mock-mcp/console run status",
-    "build:console": "pnpm --filter @mock-mcp/console build"
+    "build:console": "pnpm --filter @mock-mcp/console build",
+    "build:deepagents": "uv sync --managed-python --locked --directory packages/deepagents"
   },
   "engines": {
     "node": ">=20"

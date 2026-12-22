@@ -6,7 +6,8 @@ provider, a LangSmith key, Docker, or an MCP worker.
 
 ## Console
 
-Run `uv sync --managed-python --locked` in this directory once. Then open the
+Run `make build` from the repository root once (it runs
+`uv sync --managed-python --locked` here). Then open the
 [worker console](../../docs/worker-console.md), choose **Deep Agents**, and
 select **Expose A2A** if the host needs that protocol. The worker details show
 the LangGraph API URL and, when enabled, the Agent Card and JSON-RPC URLs.

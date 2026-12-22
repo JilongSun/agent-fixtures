@@ -16,8 +16,9 @@ pnpm build:console   # UI build only
 
 ## Deep Agents workers
 
-Run `uv sync --managed-python --locked` in [`packages/deepagents`](../packages/deepagents/),
-then choose **Deep Agents** when adding a worker. Select **Expose A2A** at creation
+Run `make build` from the repository root (or `uv sync --managed-python --locked` in
+[`packages/deepagents`](../packages/deepagents/)), then choose **Deep Agents** when adding
+a worker. Select **Expose A2A** at creation
 to expose the native Agent Card and JSON-RPC endpoints. The worker details let you
 copy the LangGraph API URL and, if enabled, both A2A URLs. It does not start or
 depend on an MCP worker. See the [fixture guide](../packages/deepagents/README.md).
