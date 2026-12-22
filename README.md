@@ -60,15 +60,23 @@ The v2 server includes the four tool-bound MCP Apps: user search, orders, locati
 the interactive order manager. To enable the production inspector, run
 `pnpm build:v2:inspector` and restart the worker.
 
+**Try the v2 business workflows.** Connect an agent to `http://localhost:8770/mcp`.
+Hudson Office Supply is a simulated New York retailer. Ask it to check Manhattan's
+office chairs without changing stock, request cancellation of a duplicate order
+(`ord-1004`), or save a weekly brief for the operations lead. See
+[Skills and approvals](./docs/server-capabilities.md#v2-hudson-office-supply) for the workflow rules.
+
 `manage-orders` opens the **Order Manager** widget, whose buttons call a separate widget-internal
 helper, `apply-order-action` (`action: "update-status"` or `action: "undo"`). Keeping the two apart
 means the launcher stays a single-purpose tool and widget-only parameters never reach an agent.
 This is the quickest way to check that a host wires the MCP Apps bridge end to end: in the inspector,
 execute `manage-orders`, switch the response panel to **Component (MCP Apps)**, then press a status
 button and watch `tools/call: apply-order-action` appear in the server log. Press **Undo** to roll
-the change back without restarting. See [`docs/server-capabilities.md`](./docs/server-capabilities.md#testing-widgets-in-the-inspector).
+back a fulfillment step without restarting. **Request cancellation** opens a case instead; an
+approved cancellation cannot be undone in the widget. See
+[`docs/server-capabilities.md`](./docs/server-capabilities.md#testing-widgets-in-the-inspector).
 
-> The inspector is only served by `pnpm dev:v1`. Production runs (`pnpm run:v1` / `pnpm start:v1`)
+> For v1, the inspector is served by `pnpm dev:v1`. Production runs (`pnpm run:v1` / `pnpm start:v1`)
 > skip it — build with `mcp-use build --with-inspector` if you need it outside dev mode. Widgets
 > themselves are served in both modes at `/mcp-use/widgets/<name>`.
 >

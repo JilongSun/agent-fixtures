@@ -79,9 +79,10 @@ test("modern and legacy protocol discovery and primitives", async () => {
     clientInfo: { name: "legacy-test", version: "1.0.0" },
   }, false);
   assert.equal(legacy.protocolVersion, "2025-11-25");
+  assert.match(legacy.instructions, /Hudson Office Supply.*simulated/);
   for (const modern of [true, false]) {
     const tools = await rpc("tools/list", {}, modern);
-    assert.equal(tools.tools.length, 17);
+    assert.equal(tools.tools.length, 21);
     const resource = await rpc("resources/read", { uri: "data://poi-types" }, modern);
     assert.equal(resource.contents[0].mimeType, "application/json");
     assert.equal(JSON.parse(resource.contents[0].text).types.length, 7);
@@ -132,12 +133,166 @@ test("view resources and interactive order mutation and undo", async () => {
     assert.match(resource.contents[0].mimeType, /^text\/html/);
     assert.match(resource.contents[0].text, /<html/i);
   }
-  const initial = await rpc("tools/call", { name: "manage-orders", arguments: {} });
+  const initial = await rpc("tools/call", { name: "manage-orders", arguments: { filterStatus: "processing" } });
   const order = initial.structuredContent.orders[0];
-  const status = order.status === "cancelled" ? "pending" : "cancelled";
+  const status = "shipped";
+  const product = { warehouse: order.warehouse, productId: order.items[0].productId };
+  const beforeStock = await call("get-product-details", product);
+  const record = await call("open-order-case", { orderId: order.id, action: "cancel", reason: "Ordered twice" });
+  const resume = await askForApproval(record.id);
   const update = await rpc("tools/call", { name: "apply-order-action", arguments: { action: "update-status", orderId: order.id, status, visibleIds: [order.id] } });
   assert.equal(update.structuredContent.orders[0].status, status);
+  assert.ok(update.structuredContent.orders[0].shippedAt);
+  assert.equal((await resume({ action: "accept", content: { approved: true } })).isError, true);
+  const superseded = await call("list-operations-cases", { orderId: order.id });
+  assert.equal(superseded.cases[0].status, "superseded");
+  assert.equal((await call("get-product-details", product)).stock, beforeStock.stock - order.items[0].quantity);
   const undo = await rpc("tools/call", { name: "apply-order-action", arguments: { action: "undo", visibleIds: [order.id] } });
   assert.equal(undo.structuredContent.orders[0].status, order.status);
   assert.equal(undo.structuredContent.orders[0].shippedAt, order.shippedAt);
+  assert.deepEqual(await call("get-product-details", product), beforeStock);
+});
+
+async function call(name, args) {
+  const result = await rpc("tools/call", { name, arguments: args });
+  assert.ok(result.structuredContent, JSON.stringify(result.content));
+  return result.structuredContent;
+}
+
+async function expectError(name, args) {
+  const result = await rpc("tools/call", { name, arguments: args });
+  assert.equal(result.isError, true, JSON.stringify(result));
+}
+
+async function askForApproval(caseId) {
+  const capabilities = { elicitation: { form: {} } };
+  const request = { name: "request-approval", arguments: { caseId } };
+  const pending = await rpc("tools/call", request, true, capabilities);
+  assert.equal(pending.resultType, "input_required");
+  assert.ok(pending.inputRequests.approval.params.message.includes(caseId));
+  assert.ok(pending.requestState);
+  return (approval, target = caseId) => rpc("tools/call", {
+    ...request, arguments: { caseId: target }, requestState: pending.requestState, inputResponses: { approval },
+  }, true, capabilities);
+}
+
+test("discovery introduces the simulation and serves the three skills and their resources", async () => {
+  const extension = "io.modelcontextprotocol/skills";
+  const caps = { extensions: { [extension]: {} } };
+  const discovery = await rpc("server/discover", {}, true, caps);
+  assert.ok(discovery.capabilities.extensions[extension]);
+  assert.match(discovery.instructions, /Hudson Office Supply.*simulated/);
+  const { skills } = await rpc("skills/list", {}, true, caps);
+  assert.deepEqual(skills.map((skill) => skill.frontmatter.name).sort(), [
+    "inventory-reconciliation", "operations-reporting", "order-exception-handling",
+  ]);
+  for (const { uri, frontmatter } of skills) {
+    const { skill } = await rpc("skills/get", { uri }, true, caps);
+    assert.ok(skill.resources.some((file) => file.uri === uri));
+    if (frontmatter.name === "operations-reporting") {
+      assert.ok(skill.resources.some((file) => file.uri.endsWith("/templates/weekly-brief.md")));
+    }
+    for (const file of skill.resources) {
+      const { contents } = await rpc("resources/read", { uri: file.uri }, true, caps);
+      assert.ok(contents[0].text.length > 0);
+    }
+  }
+  const knowledge = await call("search-knowledge", { query: "", category: "operations" });
+  assert.equal(knowledge.total, 4);
+  for (const article of knowledge.results) {
+    const { contents } = await rpc("resources/read", { uri: `docs://${article.id}` });
+    assert.ok(contents[0].text.includes(article.content));
+  }
+});
+
+test("inventory cases use the observed site and counts, with independent recount and correction paths", async () => {
+  const warehouse = "manhattan-dc";
+  const scan = { warehouse, batchSize: 1 };
+  const { discrepancies } = await call("audit-warehouse-inventory", scan);
+  const chair = discrepancies.find((item) => item.productId === "p-002");
+  const minor = discrepancies.find((item) => item.resolution === "recount");
+  const fields = ({ productId, systemStock, countedStock }) => ({ warehouse, productId, systemStock, countedStock });
+  await expectError("open-inventory-case", { ...fields(chair), countedStock: 0 });
+  const recount = await call("open-inventory-case", fields(minor));
+  assert.equal(recount.status, "open");
+  assert.equal(recount.id, (await call("open-inventory-case", fields(minor))).id);
+  await expectError("request-approval", { caseId: recount.id });
+  const adjustment = await call("open-inventory-case", fields(chair));
+  const other = await call("open-inventory-case", { ...fields(chair), warehouse: "brooklyn-dc" });
+  const submit = await askForApproval(adjustment.id);
+  const yes = { action: "accept", content: { approved: true } };
+  assert.equal((await submit(yes, other.id)).isError, true);
+  const decision = await submit(yes);
+  assert.equal(decision.structuredContent.case.status, "completed");
+  assert.equal((await submit(yes)).isError, true);
+  assert.equal((await call("get-product-details", { warehouse, productId: chair.productId })).stock, chair.countedStock);
+  const after = await call("audit-warehouse-inventory", scan);
+  assert.ok(!after.discrepancies.some((item) => item.productId === chair.productId));
+  assert.ok(after.discrepancies.some((item) => item.productId === minor.productId));
+  const single = await call("audit-warehouse-inventory", { ...scan, productId: chair.productId });
+  assert.equal(single.skusAudited, 1);
+  assert.equal(single.matched, 1);
+  assert.deepEqual(single.discrepancies, []);
+  await expectError("audit-warehouse-inventory", { ...scan, productId: chair.productId, category: "Electronics" });
+  const decline = await askForApproval(other.id);
+  assert.equal((await decline({ action: "decline" })).structuredContent.case.status, "declined");
+  assert.equal((await call("get-product-details", { warehouse: other.warehouse, productId: chair.productId })).stock, chair.systemStock);
+});
+
+test("customer care distinguishes cancellation, intercept and return, without bypassing approval", async () => {
+  const reason = "Duplicate purchase";
+  for (const [orderId, action, status] of [["ord-1001", "return", "delivered"], ["ord-1002", "intercept", "shipped"]]) {
+    await expectError("open-order-case", { orderId, action: "cancel", reason });
+    const review = await call("open-order-case", { orderId, action, reason });
+    assert.equal(review.status, "open");
+    assert.equal((await call("list-orders", { orderId })).orders[0].status, status);
+  }
+  const orderId = "ord-1004";
+  const args = { orderId, action: "cancel", reason };
+  const [first, retry] = await Promise.all([call("open-order-case", args), call("open-order-case", args)]);
+  assert.equal(first.id, retry.id);
+  const pending = await call("request-approval", { caseId: first.id });
+  assert.equal(pending.case.status, "pending_approval");
+  await expectError("apply-order-action", { action: "update-status", orderId, status: "cancelled" });
+  const submit = await askForApproval(first.id);
+  const no = await submit({ action: "accept", content: { approved: false, reason: "Keep the order" } });
+  assert.equal(no.structuredContent.case.status, "declined");
+  assert.equal((await call("list-orders", { orderId })).orders[0].status, "pending");
+  const requests = await call("list-operations-cases", { orderId });
+  assert.equal(requests.cases[0].decisionReason, "Keep the order");
+});
+
+test("approved cancellation releases reservations and changes the operations brief saved for the lead", async () => {
+  const orderId = "ord-1010";
+  const report = { reportType: "operations", dateRange: "7d" };
+  const before = await call("generate-report", report);
+  assert.ok(before.orderIds.includes(orderId));
+  assert.ok(before.unshippedOrderIds.includes(orderId));
+  assert.ok(!before.cancelledOrderIds.includes(orderId));
+  const [order] = (await call("list-orders", { orderId })).orders;
+  const product = { warehouse: order.warehouse, productId: order.items[0].productId };
+  const inventory = await call("get-product-details", product);
+  const record = await call("open-order-case", { orderId, action: "cancel", reason: "Wrong model" });
+  const submit = await askForApproval(record.id);
+  const decision = await submit({ action: "accept", content: { approved: true } });
+  assert.equal(decision.structuredContent.case.status, "completed");
+  assert.equal((await call("list-orders", { orderId })).orders[0].status, "cancelled");
+  const after = await call("get-product-details", product);
+  assert.equal(after.stock, inventory.stock);
+  assert.equal(after.availableStock, inventory.availableStock + order.items[0].quantity);
+  await expectError("open-order-case", { orderId, action: "cancel", reason: "Retry" });
+  const brief = await call("generate-report", report);
+  assert.equal(brief.metrics.cancelled, before.metrics.cancelled + 1);
+  assert.equal(brief.metrics.unshipped, before.metrics.unshipped - 1);
+  assert.ok(!brief.unshippedOrderIds.includes(orderId));
+  assert.ok(brief.cancelledOrderIds.includes(orderId));
+  assert.equal(brief.metrics.bookedSalesUSD, Number((before.metrics.bookedSalesUSD - order.total).toFixed(2)));
+  const [lead] = (await call("search-users", { query: "Operations" })).results;
+  const input = { title: "Weekly review", type: "report", content: brief.summary, recipientId: lead.id };
+  const saved = await call("create-document", input);
+  const document = await call("get-document", { documentId: saved.id });
+  assert.equal(document.content, input.content);
+  assert.equal(document.recipientId, lead.id);
+  const next = await call("create-document", { ...input, title: "Follow-up" });
+  assert.notEqual(next.id, saved.id);
 });
