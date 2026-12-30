@@ -17,7 +17,7 @@ import {
   resolveRuntimeCommand,
   type ResolvedRuntime,
 } from "./runtimes.js";
-import type { WorkerModelConfig } from "./types.js";
+import type { WorkerModelConfig, WorkerScene } from "./types.js";
 
 export const STOP_TIMEOUT_MS = 8_000;
 const POLL_INTERVAL_MS = 100;
@@ -249,6 +249,7 @@ export function workerEnv(
 interface WorkerLaunchOptions {
   port: number;
   host: string;
+  scene?: WorkerScene | null;
   createdAt?: string;
   capabilities?: readonly string[];
   authToken?: string | null;
@@ -275,6 +276,7 @@ function workerLaunch(runtime: ResolvedRuntime, opts: WorkerLaunchOptions) {
   }
   const flag = runtime.inspector?.startFlag;
   const args = [...command.args, "start", "--port", String(opts.port)];
+  if (opts.scene === "library") args.push("--path", path.join(runtime.packagePath, "library"));
   if (flag && isInspectorBuilt(runtime.id, true)) args.push(flag);
   return {
     ...command,

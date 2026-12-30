@@ -5,6 +5,8 @@
  * stay in sync with the server.
  */
 
+import type { WorkerScene } from "@mock-mcp/supervisor";
+
 export type WorkerStatusDto =
   | "running"
   | "starting"
@@ -38,6 +40,7 @@ export interface WorkerDto {
   id: string;
   name: string;
   runtime: string;
+  scene: WorkerScene | null;
   runtimeLabel: string;
   runtimeKind: "mcp" | "agent";
   port: number;
@@ -102,6 +105,7 @@ export interface ProtocolDto {
 
 export interface RuntimeDto {
   id: string;
+  scenes: WorkerScene[];
   label: string;
   description: string;
   defaultPort: number;
@@ -186,6 +190,7 @@ export interface ApiErrorDto {
 
 export interface CreateWorkerRequestDto {
   runtime: string;
+  scene?: WorkerScene;
   /** Bind address: `127.0.0.1` (default) or `0.0.0.0` for LAN access. */
   host?: string;
   /** `"auto"` (or omitted) lets the console pick free ports. */

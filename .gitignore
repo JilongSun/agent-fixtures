@@ -6,6 +6,7 @@ node_modules/
 dist/
 .mcp-use/
 packages/v2/mcp-env.d.ts
+packages/v2/library/mcp-env.d.ts
 .vite/
 
 # Local runtime state (background process records & logs)

@@ -64,6 +64,7 @@ function toDto(view: WorkerView): WorkerDto {
     id: view.id,
     name: view.name,
     runtime: view.runtime,
+    scene: view.scene,
     runtimeLabel: view.runtimeLabel,
     runtimeKind: view.runtimeKind,
     port: view.port,
@@ -117,6 +118,7 @@ async function workersPayload(): Promise<WorkersResponseDto> {
 function runtimesPayload(): RuntimeDto[] {
   return listRuntimes().map((runtime) => ({
     id: runtime.id,
+    scenes: runtime.scenes,
     label: runtime.label,
     description: runtime.description,
     defaultPort: runtime.defaultPort,
@@ -412,6 +414,7 @@ async function createWorkers(
       started.push(
         await startWorker({
           runtime: runtimeId,
+          scene: body.scene,
           port,
           host,
           name,

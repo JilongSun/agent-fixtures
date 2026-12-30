@@ -14,6 +14,26 @@ pnpm console:dev     # Vite 开发模式（热更新），UI 在 :5173，API 代
 pnpm build:console   # 仅构建 UI
 ```
 
+## MCP v2 场景
+
+运行 `pnpm build:v2`（需要内置调试台时用 `pnpm build:v2:inspector`），在控制台选择「新增 worker → v2 → 场景」。
+默认是**电商**，与旧记录的行为一致。选择**图书馆**可启动独立的 Riverside Public Library 夹具，
+提供 20 个工具、3 个提示词及 4 个标准资源。控制台列表和详情显示场景；停止后再启动或重启时仍使用该场景，
+但借阅、盘点和报告数据会重置。v1 仍运行原有电商夹具。
+
+两个 v2 场景的工作流源文件统一放在 [skills/](../packages/v2/skills/) 下，按场景分目录。
+
+| 工作流 | 可以这样试 |
+|---|---|
+| [借阅流通](../packages/v2/skills/library/library-circulation/SKILL.md) | 查看《The Quiet Atlas》在 Central Library 的可借状态；明确要求后为 `member-103` 办理借阅。 |
+| [馆藏盘点](../packages/v2/skills/library/shelf-reconciliation/SKILL.md) | Central Library 的 `A1` 书架扫描到 `copy-101`、`copy-103`，先核对差异，不要保存。 |
+| [运营周报](../packages/v2/skills/library/library-operations-reporting/SKILL.md) | 生成最近七天的分馆运营报告，将当期流通与当前积压分开。 |
+
+支持 `io.modelcontextprotocol/skills` 的客户端可通过 `skills/list` 发现这三套工作流，再用 `skills/get` 获取文件清单。
+不支持扩展的客户端仍可使用对应的标准 Prompt，或通过普通 Resource 读取 `SKILL.md`。
+图书馆不提供 MCP Apps 或依赖客户端交互的工具。
+调用控制台 API 创建图书馆 worker 时传 `{"runtime":"v2","scene":"library"}`，省略 `scene` 则使用运行时默认值。
+
 ## Deep Agents 实例
 
 在仓库根目录运行 `make build`（或进入 [`packages/deepagents`](../packages/deepagents/) 运行

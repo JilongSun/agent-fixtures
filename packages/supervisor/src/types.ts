@@ -19,6 +19,7 @@ export interface WorkerProtocol {
 }
 
 export type ModelProvider = "openai";
+export type WorkerScene = "ecommerce" | "library";
 
 /** Model endpoint for an agent worker. The API key stays in the local registry. */
 export interface WorkerModelConfig {
@@ -34,6 +35,8 @@ export interface WorkerRecord {
   name: string;
   /** Runtime id, see `listRuntimes()`. */
   runtime: string;
+  /** Business fixture loaded by an MCP runtime; null for agent workers. */
+  scene: WorkerScene | null;
   port: number;
   /** Bind address: `127.0.0.1` (this machine) or `0.0.0.0` (LAN). */
   host: string;

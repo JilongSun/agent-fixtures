@@ -18,14 +18,14 @@ extension, use `skills/list`, `skills/get` and `resources/read` for the manifest
 supporting files. Hosts without Skills can read `docs://company`, `data://catalog` and
 the policies, or use `search-knowledge` with category `operations` and an empty query.
 
-- [Inventory reconciliation](../packages/v2/skills/inventory-reconciliation/SKILL.md):
+- [Inventory reconciliation](../packages/v2/skills/ecommerce/inventory-reconciliation/SKILL.md):
   audit a site, check product reservations there and consult `docs://inventory-policy`.
   `open-inventory-case` assigns a recount or proposes an adjustment for the observed quantities.
-- [Order exceptions](../packages/v2/skills/order-exception-handling/SKILL.md):
+- [Order exceptions](../packages/v2/skills/ecommerce/order-exception-handling/SKILL.md):
   find the exact order via `list-orders`. Under `docs://order-policy`, `open-order-case`
   requests a cancellation before shipment, a carrier intercept after shipment or a return
   review after delivery. Reviews do not refund or restock anything.
-- [Operations reporting](../packages/v2/skills/operations-reporting/SKILL.md):
+- [Operations reporting](../packages/v2/skills/ecommerce/operations-reporting/SKILL.md):
   `generate-report` with `reportType: "operations"` uses the current orders, inventory and cases.
   `week` starts Monday in New York; `7d` is rolling. Check `docs://reporting-policy`, find the
   lead with `search-users`, save with `create-document` and read back with `get-document`.
