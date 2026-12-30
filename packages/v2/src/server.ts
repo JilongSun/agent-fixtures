@@ -1,5 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
-import { env } from "node:process";
+import { randomBytes } from "node:crypto";
 import { MCPServer, acceptedContent, createRequestStateCodec, inputRequired, inputResponse, text } from "mcp-use";
 import { z } from "zod";
 import {
@@ -13,6 +12,7 @@ import {
 } from "@mock-mcp/shared";
 import type { MockLocation } from "@mock-mcp/shared";
 import { handbook, introduction } from "./handbook.js";
+import { configureBearerAuth, legacy } from "./http.js";
 import {
   WAREHOUSES, auditItem, cases, caseSchema, changeFulfillment, decideCase,
   openInventoryCase, openOrderCase, operationsReport, orders as mockOrders,
@@ -48,16 +48,6 @@ function markdownResource(uri: URL, content: string) {
 }
 
 // ─── Server ──────────────────────────────────────────────────────────
-// Read through node:process so the value survives bundling: the build inlines
-// `process.env`, but keeps Node builtins external.
-const legacy: "stateless" | "reject" = env.MCP_LEGACY === "reject" ? "reject" : "stateless";
-
-/**
- * Bearer token required on `/mcp` when the `auth` capability is enabled.
- * Absent means the endpoint is open, which is the default for this mock.
- */
-const authToken = env.MCP_AUTH_TOKEN?.trim() || null;
-
 // A business approval round is valid only for the case presented by this worker.
 const approvalState = createRequestStateCodec<string>({ key: randomBytes(32) });
 
@@ -70,32 +60,14 @@ export const server = new MCPServer({
     " Use the inventory-reconciliation, order-exception-handling and operations-reporting skills for stock audits, cancellations/returns and weekly reviews." +
     " Read docs://company or search-knowledge (category operations) for teams and policies. Keep checks read-only unless asked to act." +
     " Only request-approval with a caseId can post a stock adjustment or cancel an order. Changes last until this worker restarts.",
-  skills: true,
+  skills: { directory: "skills/ecommerce" },
   requestState: { verify: approvalState.verify },
   legacy,
 });
 
 export default server;
 
-// ─── Bearer authentication ───────────────────────────────────────────
-// Registered on the MCP endpoint only, so the inspector and view assets stay
-// reachable while `/mcp` requires a token. This is deliberately not an OAuth
-// resource server: there is no protected-resource metadata or authorization
-// server discovery, so a client has to be handed the token out of band.
-if (authToken !== null) {
-  const expected = Buffer.from(`Bearer ${authToken}`);
-
-  server.use("/mcp", async (context, next) => {
-    const presented = Buffer.from(context.req.header("authorization") ?? "");
-    const ok = presented.length === expected.length && timingSafeEqual(presented, expected);
-    if (!ok) {
-      return context.body(null, 401, {
-        "WWW-Authenticate": 'Bearer realm="mock-mcp", error="invalid_token"',
-      });
-    }
-    await next();
-  });
-}
+configureBearerAuth(server);
 
 // ─── Reusable Schemas ───────────────────────────────────────────────
 const userRowSchema = z.object({

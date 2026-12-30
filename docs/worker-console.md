@@ -14,6 +14,28 @@ pnpm console:dev     # Vite dev server with HMR on :5173 (API proxied to :8790)
 pnpm build:console   # UI build only
 ```
 
+## MCP v2 scenes
+
+Run `pnpm build:v2` (or `pnpm build:v2:inspector` for the embedded Inspector), then choose
+**New worker → v2 → Scene** in the console. **E-commerce** remains the default for new and older workers.
+**Library** launches a separate Riverside Public Library fixture with 20 tools, 3 prompts, and 4 standard resources.
+The list and detail view show the scene. It survives a stop/start or restart, but circulation, audits,
+and saved reports reset. v1 continues to serve its original e-commerce fixture.
+
+Both v2 scenes keep their workflow source files under [skills/](../packages/v2/skills/), grouped by scene.
+
+| Workflow | Try asking |
+|---|---|
+| [Circulation](../packages/v2/skills/library/library-circulation/SKILL.md) | Check whether *The Quiet Atlas* is available at Central Library; check it out for `member-103` when requested. |
+| [Shelf reconciliation](../packages/v2/skills/library/shelf-reconciliation/SKILL.md) | Central shelf `A1` contains `copy-101` and `copy-103`. Preview the discrepancies without saving. |
+| [Operations reporting](../packages/v2/skills/library/library-operations-reporting/SKILL.md) | Show the last seven days of activity by branch, separately from the current backlog. |
+
+Clients that support `io.modelcontextprotocol/skills` can discover the three library workflows with
+`skills/list` and get their file manifests with `skills/get`. Other clients can use the matching standard
+prompts or read the `SKILL.md` files as standard resources. The library has no MCP Apps or client-dependent tools.
+To create a library worker through the console API, send `{"runtime":"v2","scene":"library"}`;
+omitting `scene` uses the runtime's default.
+
 ## Deep Agents workers
 
 Run `make build` from the repository root (or `uv sync --managed-python --locked` in

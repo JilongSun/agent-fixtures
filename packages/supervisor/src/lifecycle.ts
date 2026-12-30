@@ -52,6 +52,7 @@ import type {
   WorkerModelConfig,
   WorkerProtocol,
   WorkerRecord,
+  WorkerScene,
   WorkerStatus,
   WorkerView,
 } from "./types.js";
@@ -84,6 +85,7 @@ export class SupervisorError extends Error {
 
 export interface StartWorkerOptions {
   runtime: string;
+  scene?: WorkerScene;
   port: number;
   /** Bind address; defaults to loopback. */
   host?: string;
@@ -220,6 +222,16 @@ function requireHost(raw: string | undefined): string {
 
 export async function startWorker(options: StartWorkerOptions): Promise<WorkerRecord> {
   const runtime = requireStartRuntime(options.runtime);
+  const scene = options.scene === undefined
+    ? runtime.scenes[0] ?? null
+    : runtime.scenes.find((entry) => entry === options.scene);
+  if (scene === undefined) {
+    const available = runtime.scenes.join(", ") || "none";
+    throw new SupervisorError(
+      "INVALID_SCENE",
+      `unsupported scene for runtime "${runtime.id}" (available: ${available})`,
+    );
+  }
   assertPort(options.port);
   const host = requireHost(options.host);
   const capabilities = resolveRequestedCapabilities(runtime, options.capabilities);
@@ -251,6 +263,7 @@ export async function startWorker(options: StartWorkerOptions): Promise<WorkerRe
     id,
     name: options.name?.trim() || `worker-${options.port}`,
     runtime: runtime.id,
+    scene,
     port: options.port,
     host,
     pid: null,

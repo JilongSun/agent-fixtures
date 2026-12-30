@@ -17,12 +17,12 @@ v2 在 `server/discover`（旧客户端为 `initialize`）的 instructions 中�
 再用 `resources/read` 读取正文和模板。不支持 Skills 时，仍能读取 `docs://company`、`data://catalog`
 和业务制度，或用 `search-knowledge`（`category: "operations"`，`query: ""`）查阅全部制度。
 
-- [库存差异处理](../packages/v2/skills/inventory-reconciliation/SKILL.md)：指定仓库盘点，核对该仓商品预留，
+- [库存差异处理](../packages/v2/skills/ecommerce/inventory-reconciliation/SKILL.md)：指定仓库盘点，核对该仓商品预留，
   按 `docs://inventory-policy` 用实盘和账面数量调用 `open-inventory-case`，分派复点或申请调账。
-- [订单与售后](../packages/v2/skills/order-exception-handling/SKILL.md)：用 `list-orders` 核对具体订单。
+- [订单与售后](../packages/v2/skills/ecommerce/order-exception-handling/SKILL.md)：用 `list-orders` 核对具体订单。
   按 `docs://order-policy` 调用 `open-order-case`，未发货可申请取消，已发货可申请拦截，已送达可申请退货审核。
   提交审核不等于退款或入库。
-- [运营周报](../packages/v2/skills/operations-reporting/SKILL.md)：`generate-report` 的 `reportType: "operations"`
+- [运营周报](../packages/v2/skills/ecommerce/operations-reporting/SKILL.md)：`generate-report` 的 `reportType: "operations"`
   汇总实际订单、库存和工单。`week` 从纽约当地周一算起，`7d` 为滚动七天。按 `docs://reporting-policy`
   核对口径，用 `search-users` 找负责人，`create-document` 存档，`get-document` 回读。不会发送邮件。
 

@@ -19,6 +19,7 @@ export function NewWorkerForm({
 }: NewWorkerFormProps) {
   const { t } = useI18n();
   const [runtimeId, setRuntimeId] = useState(runtimes[0]?.id ?? "v1");
+  const [scene, setScene] = useState<WorkerDto["scene"]>(null);
   const [host, setHost] = useState("127.0.0.1");
   const [autoPort, setAutoPort] = useState(true);
   const [port, setPort] = useState(String(runtimes[0]?.defaultPort ?? 8760));
@@ -34,6 +35,8 @@ export function NewWorkerForm({
   const [plannedPorts, setPlannedPorts] = useState<number[]>([]);
 
   const runtime = runtimes.find((entry) => entry.id === runtimeId);
+  const scenes = runtime?.scenes ?? [];
+  const selectedScene = scene !== null && scenes.includes(scene) ? scene : scenes[0];
 
   const hostHint =
     host === "0.0.0.0"
@@ -111,6 +114,7 @@ export function NewWorkerForm({
       );
       const response = await api.createWorkers({
         runtime: runtimeId,
+        scene: selectedScene,
         host,
         port: requestedPort,
         count: parsedCount,
@@ -147,7 +151,7 @@ export function NewWorkerForm({
         </button>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className={`mt-4 grid gap-3 sm:grid-cols-2 ${scenes.length > 1 ? "lg:grid-cols-3 xl:grid-cols-6" : "lg:grid-cols-5"}`}>
         <label className="block">
           <span className="mb-1 block text-[11px] uppercase tracking-wider text-ink-faint">
             {t("form.runtime")}
@@ -155,7 +159,10 @@ export function NewWorkerForm({
           <select
             className="input"
             value={runtimeId}
-            onChange={(event) => setRuntimeId(event.target.value)}
+            onChange={(event) => {
+              setRuntimeId(event.target.value);
+              setScene(null);
+            }}
           >
             {runtimes.map((entry) => (
               <option key={entry.id} value={entry.id}>
@@ -164,6 +171,23 @@ export function NewWorkerForm({
             ))}
           </select>
         </label>
+
+        {scenes.length > 1 && (
+          <label className="block">
+            <span className="mb-1 block text-[11px] uppercase tracking-wider text-ink-faint">
+              {t("form.scene")}
+            </span>
+            <select
+              className="input"
+              value={selectedScene}
+              onChange={(event) => setScene(scenes.find((entry) => entry === event.target.value) ?? null)}
+            >
+              {scenes.map((entry) => (
+                <option key={entry} value={entry}>{t(`scene.${entry}`)}</option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <label className="block">
           <span className="mb-1 block text-[11px] uppercase tracking-wider text-ink-faint">

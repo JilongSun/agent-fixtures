@@ -12,6 +12,7 @@ export type {
   WorkerModelConfig,
   WorkerProtocol,
   WorkerRecord,
+  WorkerScene,
   WorkerStatus,
   WorkerView,
 } from "./types.js";

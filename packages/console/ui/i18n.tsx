@@ -90,6 +90,9 @@ const DICT = {
 
   "form.title": { zh: "新增 worker", en: "New worker" },
   "form.runtime": { zh: "运行时", en: "Runtime" },
+  "form.scene": { zh: "场景", en: "Scene" },
+  "scene.ecommerce": { zh: "电商", en: "E-commerce" },
+  "scene.library": { zh: "图书馆", en: "Library" },
   "form.host": { zh: "监听地址", en: "Bind address" },
   "form.hostLocal": { zh: "仅本机 127.0.0.1", en: "This machine only (127.0.0.1)" },
   "form.hostLan": { zh: "局域网 0.0.0.0", en: "LAN (0.0.0.0)" },

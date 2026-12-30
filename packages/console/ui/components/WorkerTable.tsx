@@ -74,6 +74,7 @@ export function WorkerTable({
                   <span className="chip border border-line bg-surface-muted text-ink-soft">
                     {worker.runtimeLabel}
                   </span>
+                  {worker.scene && <div className="mt-1 text-ink-faint">{t(`scene.${worker.scene}`)}</div>}
                 </td>
                 <td>
                   <div className="flex items-center gap-1.5">

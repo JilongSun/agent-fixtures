@@ -14,7 +14,8 @@ import type { RegistryState, WorkerRecord } from "./types.js";
 
 // v3 added `host`; v4 made `capabilities` an explicit enabled set ([] = none);
 // v5 added the generated `authToken`; v6 added per-worker model configuration.
-const STATE_VERSION = 6;
+// v7 added the selected MCP business scene.
+const STATE_VERSION = 7;
 
 export function workerIdFor(port: number): string {
   return `w-${port}`;
@@ -54,6 +55,7 @@ function migrateLegacy(raw: string): RegistryState | null {
           id: workerIdFor(worker.port),
           name: `worker-${worker.port}`,
           runtime: "v1",
+          scene: "ecommerce",
           port: worker.port,
           host: LOOPBACK_HOST,
           pid: worker.pid ?? null,
@@ -87,6 +89,7 @@ function normalizeWorker(worker: WorkerRecord, version: number): WorkerRecord {
   const normalized = {
     ...worker,
     host: worker.host ?? LOOPBACK_HOST,
+    scene: worker.scene === undefined ? getRuntime(worker.runtime)?.scenes[0] ?? null : worker.scene,
     authToken: worker.authToken ?? null,
     model: worker.model ?? null,
   };

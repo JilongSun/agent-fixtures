@@ -10,6 +10,6 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["index.ts", "cli.ts", "src/**/*", "views/**/*", "mcp-env.d.ts"],
+  "include": ["index.ts", "cli.ts", "src/**/*", "library/src/**/*", "views/**/*", "mcp-env.d.ts"],
   "exclude": ["node_modules", "dist"]
 }

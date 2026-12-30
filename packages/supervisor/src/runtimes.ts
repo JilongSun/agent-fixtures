@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { WORKSPACE_ROOT } from "./paths.js";
+import type { WorkerScene } from "./types.js";
 
 export interface CapabilitySpec {
   id: string;
@@ -40,6 +41,8 @@ export interface WorkerRuntimeSpec {
   /** Workspace-relative directory owning the server; used as the spawn cwd. */
   packageDir: string;
   defaultPort: number;
+  /** Supported MCP scenes, with the default first. Empty for agent runtimes. */
+  scenes: WorkerScene[];
   inspector?: {
     path: string;
     serverParam: string;
@@ -66,6 +69,7 @@ const RUNTIME_SPECS: WorkerRuntimeSpec[] = [
       "Enterprise Operations Hub on the pinned mcp-use 1.x runtime (SEP-1865 widgets).",
     packageDir: "packages/v1",
     defaultPort: 8760,
+    scenes: ["ecommerce"],
     inspector: { path: "/inspector", serverParam: "autoConnect", manifest: "dist/mcp-use.json" },
     capabilities: [],
     protocols: [],
@@ -77,6 +81,7 @@ const RUNTIME_SPECS: WorkerRuntimeSpec[] = [
     description: "MCP 2026 runtime with stateless legacy compatibility and MCP Apps.",
     packageDir: "packages/v2",
     defaultPort: 8770,
+    scenes: ["ecommerce", "library"],
     inspector: {
       path: "/mcp/inspector",
       serverParam: "server",
@@ -115,6 +120,7 @@ const RUNTIME_SPECS: WorkerRuntimeSpec[] = [
       "Deep Agents on the native LangGraph Agent Server. Echoes by default; optionally use an OpenAI-compatible model.",
     packageDir: "packages/deepagents",
     defaultPort: 2024,
+    scenes: [],
     capabilities: [
       {
         id: "a2a",

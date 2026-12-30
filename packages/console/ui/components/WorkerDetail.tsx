@@ -115,6 +115,7 @@ export function WorkerDetail({
         </h3>
         <div className="mt-2">
           <Row label={t("column.runtime")}>{runtimeLabelFor(runtime, worker)}</Row>
+          {worker.scene && <Row label={t("form.scene")}>{t(`scene.${worker.scene}`)}</Row>}
           {worker.runtimeKind === "agent" && (
             <>
               <Row label={t("detail.model")}>
